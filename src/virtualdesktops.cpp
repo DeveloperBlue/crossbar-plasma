@@ -307,16 +307,22 @@ VirtualDesktop *VirtualDesktopManager::toRight(VirtualDesktop *desktop, bool wra
     }
     QPoint coords = m_grid.gridCoords(desktop);
     Q_ASSERT(coords.x() >= 0);
+    const int startCol = coords.x();
+    int col = startCol;
     while (true) {
-        coords.rx()++;
-        if (coords.x() >= m_grid.width()) {
+        col++;
+        if (col >= m_grid.width()) {
             if (wrap) {
-                coords.setX(0);
+                col = 0;
             } else {
                 return desktop; // Already at the right-most desktop
             }
         }
-        if (VirtualDesktop *vd = m_grid.at(coords)) {
+        if (col == startCol) {
+            return desktop;
+        }
+        const int preferredRow = (col >= 0 && col < m_columnRows.size()) ? int(m_columnRows.at(col)) : 0;
+        if (VirtualDesktop *vd = desktopInColumn(col, preferredRow)) {
             return vd;
         }
     }
@@ -356,16 +362,22 @@ VirtualDesktop *VirtualDesktopManager::toLeft(VirtualDesktop *desktop, bool wrap
     }
     QPoint coords = m_grid.gridCoords(desktop);
     Q_ASSERT(coords.x() >= 0);
+    const int startCol = coords.x();
+    int col = startCol;
     while (true) {
-        coords.rx()--;
-        if (coords.x() < 0) {
+        col--;
+        if (col < 0) {
             if (wrap) {
-                coords.setX(m_grid.width() - 1);
+                col = m_grid.width() - 1;
             } else {
                 return desktop; // Already at the left-most desktop
             }
         }
-        if (VirtualDesktop *vd = m_grid.at(coords)) {
+        if (col == startCol) {
+            return desktop;
+        }
+        const int preferredRow = (col >= 0 && col < m_columnRows.size()) ? int(m_columnRows.at(col)) : 0;
+        if (VirtualDesktop *vd = desktopInColumn(col, preferredRow)) {
             return vd;
         }
     }
@@ -598,6 +610,7 @@ bool VirtualDesktopManager::setCurrent(VirtualDesktop *newDesktop)
     }
     VirtualDesktop *oldDesktop = currentDesktop();
     m_current = newDesktop;
+    syncColumnRowFromDesktop(newDesktop);
     Q_EMIT currentChanged(oldDesktop, newDesktop);
     return true;
 }
@@ -712,9 +725,74 @@ void VirtualDesktopManager::updateLayout()
     }
 
     m_grid.update(QSize(columns, m_rows), m_desktops);
+    ensureColumnRowsSize();
+    if (m_current) {
+        syncColumnRowFromDesktop(m_current);
+    }
 
     Q_EMIT layoutChanged(columns, m_rows);
     Q_EMIT rowsChanged(m_rows);
+}
+
+void VirtualDesktopManager::ensureColumnRowsSize()
+{
+    const int width = m_grid.width();
+    const int height = m_grid.height();
+    if (m_columnRows.size() > width) {
+        m_columnRows.resize(width);
+    }
+    while (m_columnRows.size() < width) {
+        m_columnRows.append(0);
+    }
+    if (height <= 0) {
+        return;
+    }
+    for (uint &row : m_columnRows) {
+        if (row >= uint(height)) {
+            row = uint(height - 1);
+        }
+    }
+}
+
+void VirtualDesktopManager::syncColumnRowFromDesktop(VirtualDesktop *desktop)
+{
+    if (!desktop) {
+        return;
+    }
+    const QPoint coords = m_grid.gridCoords(desktop);
+    if (coords.x() < 0) {
+        return;
+    }
+    ensureColumnRowsSize();
+    if (coords.x() >= m_columnRows.size()) {
+        return;
+    }
+    const uint row = uint(std::max(0, coords.y()));
+    if (m_columnRows.at(coords.x()) == row) {
+        return;
+    }
+    m_columnRows[coords.x()] = row;
+    if (!s_loadingDesktopSettings) {
+        save();
+    }
+}
+
+VirtualDesktop *VirtualDesktopManager::desktopInColumn(int column, int preferredRow) const
+{
+    if (VirtualDesktop *vd = m_grid.at(QPoint(column, preferredRow))) {
+        return vd;
+    }
+    for (int row = preferredRow - 1; row >= 0; --row) {
+        if (VirtualDesktop *vd = m_grid.at(QPoint(column, row))) {
+            return vd;
+        }
+    }
+    for (int row = preferredRow + 1; row < m_grid.height(); ++row) {
+        if (VirtualDesktop *vd = m_grid.at(QPoint(column, row))) {
+            return vd;
+        }
+    }
+    return nullptr;
 }
 
 void VirtualDesktopManager::load()
@@ -753,6 +831,16 @@ void VirtualDesktopManager::load()
 
     int rows = group.readEntry<int>("Rows", 2);
     m_rows = std::clamp(rows, 1, n);
+
+    m_columnRows.clear();
+    const QStringList columnRows = group.readEntry(QStringLiteral("ColumnRows"), QStringList());
+    for (const QString &entry : columnRows) {
+        bool ok = false;
+        const uint row = entry.toUInt(&ok);
+        m_columnRows.append(ok ? row : 0);
+    }
+
+    updateLayout();
 
     s_loadingDesktopSettings = false;
 }
@@ -801,6 +889,13 @@ void VirtualDesktopManager::save()
     }
 
     group.writeEntry("Rows", m_rows);
+
+    QStringList columnRows;
+    columnRows.reserve(m_columnRows.size());
+    for (uint row : std::as_const(m_columnRows)) {
+        columnRows.append(QString::number(row));
+    }
+    group.writeEntry(QStringLiteral("ColumnRows"), columnRows);
 
     // Save to disk
     group.sync();

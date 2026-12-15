@@ -528,8 +528,13 @@ private:
      */
     QAction *addAction(const QString &name, const QString &label, const QKeySequence &key, void (VirtualDesktopManager::*slot)());
 
+    void ensureColumnRowsSize();
+    void syncColumnRowFromDesktop(VirtualDesktop *desktop);
+    VirtualDesktop *desktopInColumn(int column, int preferredRow) const;
+
     QList<VirtualDesktop *> m_desktops;
     QPointer<VirtualDesktop> m_current;
+    QList<uint> m_columnRows; ///< Last active row index per column
     quint32 m_rows = 2;
     bool m_navigationWrapsAround;
     VirtualDesktopGrid m_grid;

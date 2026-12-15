@@ -88,8 +88,10 @@ private:
     QPointF constrainToDrawableRange(QPointF p);
     QPointF forcePositivePosition(QPointF p) const;
     void optimizePath(); // Find the best path to target desktop
+    QPoint gridCoordsForPaint(VirtualDesktop *desktop) const;
+    bool hideDesktopDuringRemap(VirtualDesktop *desktop) const;
 
-    void startAnimation(const QPointF &oldPos, VirtualDesktop *current, EffectWindow *movingWindow = nullptr);
+    void startAnimation(const QPointF &oldPos, VirtualDesktop *old, VirtualDesktop *current, EffectWindow *movingWindow = nullptr);
     void prepareSwitching();
     void finishedSwitching();
 
@@ -114,6 +116,12 @@ private:
     QPointF m_endPos;
 
     QPointF m_gesturePos;
+
+    // When a switch changes both column and row (independent-column memory), flatten the
+    // animation to horizontal and paint the target as a same-row neighbor so the path
+    // does not expose corner desktops.
+    VirtualDesktop *m_remapTarget = nullptr;
+    QPoint m_remapCoords;
 
     EffectWindow *m_movingWindow = nullptr;
     std::chrono::milliseconds m_lastPresentTime = std::chrono::milliseconds::zero();
