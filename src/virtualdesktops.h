@@ -586,8 +586,13 @@ private:
     VirtualDesktop *initCurrentDesktopForOutput(LogicalOutput *output);
     VirtualDesktop *initialDesktopForNewOutput(LogicalOutput *output) const;
 
+    void ensureColumnRowsSize();
+    void syncColumnRowFromDesktop(VirtualDesktop *desktop);
+    VirtualDesktop *desktopInColumn(int column, int preferredRow) const;
+
     QList<VirtualDesktop *> m_desktops;
     QHash<LogicalOutput *, VirtualDesktop *> m_currentDesktops;
+    QList<uint> m_columnRows; ///< Last active row index per column
     quint32 m_rows = 2;
     bool m_navigationWrapsAround;
     bool m_perOutputVirtualDesktops = false;

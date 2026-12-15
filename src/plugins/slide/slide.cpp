@@ -161,9 +161,13 @@ void SlideEffectScreen::prePaintScreen(ScreenPrePaintData &data)
     // Clipping
     m_paintCtx.visibleDesktops.clear();
     m_paintCtx.visibleDesktops.reserve(4); // 4 - maximum number of visible desktops
-    bool includedX = false, includedY = false;
     for (VirtualDesktop *desktop : desktops) {
-        const QPoint coords = effects->desktopGridCoords(desktop);
+        if (hideDesktopDuringRemap(desktop)) {
+            continue;
+        }
+        bool includedX = false;
+        bool includedY = false;
+        const QPoint coords = gridCoordsForPaint(desktop);
         if (coords.x() % w == (int)(m_paintCtx.position.x()) % w) {
             includedX = true;
         } else if (coords.x() % w == ((int)(m_paintCtx.position.x()) + 1) % w) {
@@ -288,12 +292,13 @@ void SlideEffectScreen::paintWindow(const RenderTarget &renderTarget, const Rend
         if (!w->isOnDesktop(desktop)) {
             continue;
         }
-        QPointF desktopTranslation = QPointF(effects->desktopGridCoords(desktop)) - drawPosition;
+        const QPoint desktopCoords = gridCoordsForPaint(desktop);
+        QPointF desktopTranslation = QPointF(desktopCoords) - drawPosition;
         // Decide if that first desktop should be drawn at 0 or the higher position used for wrapping.
-        if (effects->desktopGridCoords(desktop).x() == 0 && wrappingX) {
+        if (desktopCoords.x() == 0 && wrappingX) {
             desktopTranslation = QPointF(desktopTranslation.x() + gridWidth, desktopTranslation.y());
         }
-        if (effects->desktopGridCoords(desktop).y() == 0 && wrappingY) {
+        if (desktopCoords.y() == 0 && wrappingY) {
             desktopTranslation = QPointF(desktopTranslation.x(), desktopTranslation.y() + gridHeight);
         }
 
@@ -367,7 +372,23 @@ bool SlideEffectScreen::shouldElevate(const EffectWindow *w) const
  * Called AFTER the gesture is released.
  * Sets up animation to round off to the new current desktop.
  */
-void SlideEffectScreen::startAnimation(const QPointF &oldPos, VirtualDesktop *current, EffectWindow *movingWindow)
+QPoint SlideEffectScreen::gridCoordsForPaint(VirtualDesktop *desktop) const
+{
+    if (m_remapTarget && desktop == m_remapTarget) {
+        return m_remapCoords;
+    }
+    return effects->desktopGridCoords(desktop);
+}
+
+bool SlideEffectScreen::hideDesktopDuringRemap(VirtualDesktop *desktop) const
+{
+    if (!m_remapTarget || desktop == m_remapTarget) {
+        return false;
+    }
+    return effects->desktopGridCoords(desktop) == m_remapCoords;
+}
+
+void SlideEffectScreen::startAnimation(const QPointF &oldPos, VirtualDesktop *old, VirtualDesktop *current, EffectWindow *movingWindow)
 {
     if (m_state == State::Inactive) {
         prepareSwitching();
@@ -378,6 +399,21 @@ void SlideEffectScreen::startAnimation(const QPointF &oldPos, VirtualDesktop *cu
 
     m_startPos = oldPos;
     m_endPos = effects->desktopGridCoords(current);
+    m_remapTarget = nullptr;
+
+    // Independent columns: a remembered-row horizontal switch changes both grid axes.
+    // Key remap off integer old→current coords (not in-flight float positions) so a vertical
+    // switch mid-horizontal-animation is never flattened into a bogus horizontal slide.
+    if (old && current) {
+        const QPoint from = effects->desktopGridCoords(old);
+        const QPoint to = effects->desktopGridCoords(current);
+        if (from.x() != to.x() && from.y() != to.y()) {
+            m_remapTarget = current;
+            m_remapCoords = QPoint(to.x(), from.y());
+            m_endPos.setY(from.y());
+        }
+    }
+
     if (effects->optionRollOverDesktops()) {
         optimizePath();
     }
@@ -439,6 +475,7 @@ void SlideEffectScreen::finishedSwitching()
 
     m_windowData.clear();
     m_movingWindow = nullptr;
+    m_remapTarget = nullptr;
     m_state = State::Inactive;
 }
 
@@ -479,7 +516,7 @@ void SlideEffectScreen::desktopChanged(VirtualDesktop *old, VirtualDesktop *curr
         break;
     }
 
-    startAnimation(previousPos, current, with);
+    startAnimation(previousPos, old, current, with);
 }
 
 void SlideEffect::desktopChanging(VirtualDesktop *old, QPointF desktopOffset, EffectWindow *with, LogicalOutput *output)
@@ -508,13 +545,31 @@ void SlideEffectScreen::desktopChanging(VirtualDesktop *old, QPointF desktopOffs
 
     m_state = State::ActiveGesture;
     m_movingWindow = with;
+    m_remapTarget = nullptr;
+
+    // Horizontal gestures commit via toLeft/toRight (remembered row). Preview must show that
+    // destination, not the geometric same-row neighbor.
+    const bool wrap = effects->optionRollOverDesktops();
+    if (old && std::abs(desktopOffset.x()) > std::abs(desktopOffset.y()) && !qFuzzyIsNull(desktopOffset.x())) {
+        VirtualDesktop *target = desktopOffset.x() > 0
+            ? effects->desktopToRight(old, wrap)
+            : effects->desktopToLeft(old, wrap);
+        if (target && target != old) {
+            const QPoint from = effects->desktopGridCoords(old);
+            const QPoint to = effects->desktopGridCoords(target);
+            if (from.y() != to.y()) {
+                m_remapTarget = target;
+                m_remapCoords = QPoint(to.x(), from.y());
+            }
+        }
+    }
 
     // Find desktop position based on animationDelta
     QPoint gridPos = effects->desktopGridCoords(old);
     m_gesturePos.setX(gridPos.x() + desktopOffset.x());
     m_gesturePos.setY(gridPos.y() + desktopOffset.y());
 
-    if (effects->optionRollOverDesktops()) {
+    if (wrap) {
         m_gesturePos = forcePositivePosition(m_gesturePos);
     } else {
         m_gesturePos = moveInsideDesktopGrid(m_gesturePos);
@@ -537,7 +592,8 @@ void SlideEffect::desktopChangingCancelled()
 void SlideEffectScreen::desktopChangingCancelled()
 {
     if (m_state != State::Inactive) {
-        startAnimation(m_gesturePos, effects->currentDesktop(m_screen), nullptr);
+        VirtualDesktop *current = effects->currentDesktop(m_screen);
+        startAnimation(m_gesturePos, current, current, nullptr);
     }
 }
 
