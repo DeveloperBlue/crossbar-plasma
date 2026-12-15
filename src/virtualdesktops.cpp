@@ -734,8 +734,14 @@ void VirtualDesktopManager::updateLayout()
     Q_EMIT rowsChanged(m_rows);
 }
 
+QList<uint> VirtualDesktopManager::columnRows() const
+{
+    return m_columnRows;
+}
+
 void VirtualDesktopManager::ensureColumnRowsSize()
 {
+    const QList<uint> previous = m_columnRows;
     const int width = m_grid.width();
     const int height = m_grid.height();
     if (m_columnRows.size() > width) {
@@ -744,13 +750,15 @@ void VirtualDesktopManager::ensureColumnRowsSize()
     while (m_columnRows.size() < width) {
         m_columnRows.append(0);
     }
-    if (height <= 0) {
-        return;
-    }
-    for (uint &row : m_columnRows) {
-        if (row >= uint(height)) {
-            row = uint(height - 1);
+    if (height > 0) {
+        for (uint &row : m_columnRows) {
+            if (row >= uint(height)) {
+                row = uint(height - 1);
+            }
         }
+    }
+    if (previous != m_columnRows) {
+        Q_EMIT columnRowsChanged();
     }
 }
 
@@ -772,6 +780,7 @@ void VirtualDesktopManager::syncColumnRowFromDesktop(VirtualDesktop *desktop)
         return;
     }
     m_columnRows[coords.x()] = row;
+    Q_EMIT columnRowsChanged();
     if (!s_loadingDesktopSettings) {
         save();
     }

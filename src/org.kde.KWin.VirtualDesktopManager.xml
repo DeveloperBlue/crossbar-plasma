@@ -8,6 +8,9 @@
     <property name="desktops" type="a(iss)" access="read">
         <annotation name="org.qtproject.QtDBus.QtTypeName" value="KWin::DBusDesktopDataVector"/>
     </property>
+    <property name="columnRows" type="au" access="read">
+        <annotation name="org.qtproject.QtDBus.QtTypeName" value="QList&lt;uint&gt;"/>
+    </property>
 
     <signal name="countChanged">
       <arg name="count" type="u" direction="out"/>
@@ -15,6 +18,7 @@
     <signal name="rowsChanged">
       <arg name="rows" type="u" direction="out"/>
     </signal>
+    <signal name="columnRowsChanged"/>
     <signal name="currentChanged">
       <arg name="id" type="s" direction="out"/>
     </signal>
