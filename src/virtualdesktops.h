@@ -256,6 +256,11 @@ public:
      */
     const VirtualDesktopGrid &grid() const;
 
+    /**
+     * Remembered row index for each column (independent column navigation).
+     */
+    QList<uint> columnRows() const;
+
     enum class Direction {
         Up,
         Down,
@@ -494,6 +499,11 @@ Q_SIGNALS:
      * Signal emitted whenever the navigationWrappingAround property changes.
      */
     void navigationWrappingAroundChanged();
+
+    /**
+     * Signal emitted whenever the per-column remembered row list changes.
+     */
+    void columnRowsChanged();
 
     /**
      * Signal emitted whenever the perOutputVirtualDesktops property changes.

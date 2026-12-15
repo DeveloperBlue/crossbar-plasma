@@ -207,6 +207,11 @@ class VirtualDesktopManagerDBusInterface : public QObject
      */
     Q_PROPERTY(KWin::DBusDesktopDataVector desktops READ desktops NOTIFY desktopsChanged);
 
+    /**
+     * Remembered row index for each column (independent column navigation).
+     */
+    Q_PROPERTY(QList<uint> columnRows READ columnRows NOTIFY columnRowsChanged)
+
 public:
     VirtualDesktopManagerDBusInterface(VirtualDesktopManager *parent);
     ~VirtualDesktopManagerDBusInterface() override = default;
@@ -223,6 +228,7 @@ public:
     bool isNavigationWrappingAround() const;
 
     KWin::DBusDesktopDataVector desktops() const;
+    QList<uint> columnRows() const;
 
 Q_SIGNALS:
     void countChanged(uint count);
@@ -233,6 +239,7 @@ Q_SIGNALS:
     void desktopDataChanged(const QString &id, KWin::DBusDesktopDataStruct);
     void desktopCreated(const QString &id, KWin::DBusDesktopDataStruct);
     void desktopRemoved(const QString &id);
+    void columnRowsChanged();
 
 public Q_SLOTS:
     /**

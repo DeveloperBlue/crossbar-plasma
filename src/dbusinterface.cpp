@@ -326,6 +326,8 @@ VirtualDesktopManagerDBusInterface::VirtualDesktopManagerDBusInterface(VirtualDe
 
     connect(m_manager, &VirtualDesktopManager::rowsChanged, this, &VirtualDesktopManagerDBusInterface::rowsChanged);
 
+    connect(m_manager, &VirtualDesktopManager::columnRowsChanged, this, &VirtualDesktopManagerDBusInterface::columnRowsChanged);
+
     const QList<VirtualDesktop *> allDesks = m_manager->desktops();
     for (auto *vd : allDesks) {
         connect(vd, &VirtualDesktop::x11DesktopNumberChanged, this, [this, vd]() {
@@ -422,6 +424,11 @@ DBusDesktopDataVector VirtualDesktopManagerDBusInterface::desktops() const
     });
 
     return desktopVect;
+}
+
+QList<uint> VirtualDesktopManagerDBusInterface::columnRows() const
+{
+    return m_manager->columnRows();
 }
 
 void VirtualDesktopManagerDBusInterface::createDesktop(uint position, const QString &name)
