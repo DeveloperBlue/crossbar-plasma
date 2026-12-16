@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# SDDM / GDM session entry: enable Independent Columns for this user, then start Plasma.
+set -euo pipefail
+
+PREFIX="${INDEPENDENT_COLUMNS_PREFIX:-/opt/independent-columns}"
+export INDEPENDENT_COLUMNS_PREFIX="$PREFIX"
+
+if [[ -x "$PREFIX/bin/independent-columns-enable" ]]; then
+  "$PREFIX/bin/independent-columns-enable"
+elif [[ -x /usr/bin/independent-columns-enable ]]; then
+  /usr/bin/independent-columns-enable
+else
+  echo "independent-columns-enable not found" >&2
+  exit 1
+fi
+
+# Prefer the same launcher stock Plasma uses.
+if [[ -x /usr/lib/x86_64-linux-gnu/libexec/plasma-dbus-run-session-if-needed ]]; then
+  exec /usr/lib/x86_64-linux-gnu/libexec/plasma-dbus-run-session-if-needed /usr/bin/startplasma-wayland
+fi
+exec /usr/bin/startplasma-wayland

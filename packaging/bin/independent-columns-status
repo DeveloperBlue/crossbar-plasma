@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+PREFIX="${INDEPENDENT_COLUMNS_PREFIX:-/opt/independent-columns}"
+DROPIN="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/plasma-kwin_wayland.service.d/independent-columns.conf"
+ENV_SCRIPT="${XDG_CONFIG_HOME:-$HOME/.config}/plasma-workspace/env/independent-columns.sh"
+
+echo "prefix:  $PREFIX"
+if [[ -x "$PREFIX/bin/kwin_wayland" ]]; then
+  echo "binary:  ok ($PREFIX/bin/kwin_wayland)"
+else
+  echo "binary:  MISSING"
+fi
+
+if [[ -e "$DROPIN" ]]; then
+  echo "drop-in: enabled ($DROPIN)"
+else
+  echo "drop-in: disabled"
+fi
+
+if [[ -e "$ENV_SCRIPT" ]]; then
+  echo "env:     enabled ($ENV_SCRIPT)"
+else
+  echo "env:     disabled"
+fi
+
+if command -v qdbus6 >/dev/null 2>&1; then
+  if qdbus6 org.kde.KWin /VirtualDesktopManager 2>/dev/null | grep -q columnRows; then
+    echo "dbus:    columnRows present (Independent Columns compositor is live)"
+  else
+    echo "dbus:    columnRows absent (stock KWin, or not in a Plasma session)"
+  fi
+fi

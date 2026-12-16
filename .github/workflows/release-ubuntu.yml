@@ -1,0 +1,113 @@
+name: Release (Ubuntu 26.10)
+
+on:
+  push:
+    tags:
+      - 'ic-*'
+  workflow_dispatch:
+    inputs:
+      create_github_release:
+        description: 'Create/update a GitHub Release for this run'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+env:
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+  PREFIX: /opt/independent-columns
+  BUILD_DIR: ${{ github.workspace }}/build-ic
+  OUT_DIR: ${{ github.workspace }}/dist
+
+jobs:
+  package-ubuntu-2610:
+    name: Package .deb (Ubuntu 26.10)
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    container:
+      image: ubuntu:26.10
+    steps:
+      - name: Install git
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -y
+          apt-get install -y --no-install-recommends git ca-certificates curl
+
+      - name: Checkout KWin fork
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: git safe.directory
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Checkout pager (optional)
+        id: pager
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/independent-columns-pager
+          path: independent-columns-pager
+          fetch-depth: 1
+
+      - name: Install build dependencies
+        run: |
+          chmod +x packaging/scripts/*.sh
+          packaging/scripts/install-build-deps-ubuntu.sh
+
+      - name: ccache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-ubuntu2610-release-${{ github.sha }}
+          restore-keys: |
+            ccache-ubuntu2610-
+
+      - name: Build
+        env:
+          CMAKE_EXTRA_ARGS: -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache
+        run: packaging/scripts/build.sh
+
+      - name: Build .deb
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          if [[ -d independent-columns-pager/package ]]; then
+            export PAGER_PACKAGE_DIR="$GITHUB_WORKSPACE/independent-columns-pager/package"
+            echo "Including pager from $PAGER_PACKAGE_DIR"
+          fi
+          packaging/scripts/build-deb.sh
+          ls -lah dist/
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: independent-columns-kwin-ubuntu-2610
+          path: dist/*.deb
+          if-no-files-found: error
+
+      - name: Create GitHub Release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          body: |
+            ## Ubuntu 26.10 / Plasma 6.7
+
+            Install:
+
+            ```bash
+            sudo apt install ./independent-columns-kwin_*.deb
+            independent-columns-enable
+            # then log out and back in
+            ```
+
+            Or pick **Plasma (Independent Columns)** at the login screen.
+
+            Rollback: `independent-columns-disable` and log out.
+
+            See the README for source builds, Arch PKGBUILD, and the pager plasmoid.
+          files: dist/*.deb
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

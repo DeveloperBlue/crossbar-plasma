@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [independent-columns, main, master]
+  pull_request:
+    branches: [independent-columns, main, master]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+  PREFIX: /opt/independent-columns
+  BUILD_DIR: ${{ github.workspace }}/build-ic
+
+jobs:
+  build-ubuntu-2610:
+    name: Build (Ubuntu 26.10 / Plasma 6.7)
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    container:
+      image: ubuntu:26.10
+      # KWin needs a full userspace; keep default capabilities.
+    steps:
+      - name: Install git and checkout deps
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -y
+          apt-get install -y --no-install-recommends git ca-certificates
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: git safe.directory
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Install build dependencies
+        run: |
+          chmod +x packaging/scripts/install-build-deps-ubuntu.sh
+          packaging/scripts/install-build-deps-ubuntu.sh
+
+      - name: ccache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-ubuntu2610-${{ hashFiles('CMakeLists.txt', 'src/**/*.cpp', 'src/**/*.h') }}
+          restore-keys: |
+            ccache-ubuntu2610-
+
+      - name: Configure & build
+        env:
+          CMAKE_EXTRA_ARGS: -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache
+        run: |
+          chmod +x packaging/scripts/build.sh
+          packaging/scripts/build.sh
+          ccache -s || true
+
+      - name: Smoke-install into DESTDIR
+        run: |
+          STAGE="${GITHUB_WORKSPACE}/stage-smoke"
+          rm -rf "$STAGE"
+          DESTDIR="$STAGE" cmake --install "$BUILD_DIR"
+          test -x "$STAGE$PREFIX/bin/kwin_wayland"
+          test -e "$STAGE$PREFIX/lib/"*"/libkwin.so"* || test -e "$STAGE$PREFIX/lib/libkwin.so"*
+          echo "Smoke install OK"
