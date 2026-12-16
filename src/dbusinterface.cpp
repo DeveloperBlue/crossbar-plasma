@@ -431,6 +431,34 @@ QList<uint> VirtualDesktopManagerDBusInterface::columnRows() const
     return m_manager->columnRows();
 }
 
+void VirtualDesktopManagerDBusInterface::setColumnRow(uint column, uint row)
+{
+    m_manager->setColumnRow(column, row);
+}
+
+QString VirtualDesktopManagerDBusInterface::currentOnOutput(const QString &outputName) const
+{
+    LogicalOutput *output = workspace()->findOutput(outputName);
+    if (!output) {
+        return {};
+    }
+    VirtualDesktop *desktop = m_manager->currentDesktop(output);
+    return desktop ? desktop->id() : QString();
+}
+
+void VirtualDesktopManagerDBusInterface::setCurrentOnOutput(const QString &desktopId, const QString &outputName)
+{
+    LogicalOutput *output = workspace()->findOutput(outputName);
+    if (!output) {
+        return;
+    }
+    VirtualDesktop *vd = m_manager->desktopForId(desktopId);
+    if (!vd) {
+        return;
+    }
+    m_manager->setCurrent(vd, output);
+}
+
 void VirtualDesktopManagerDBusInterface::createDesktop(uint position, const QString &name)
 {
     m_manager->createVirtualDesktop(position, name);

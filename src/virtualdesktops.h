@@ -261,6 +261,12 @@ public:
      */
     QList<uint> columnRows() const;
 
+    /**
+     * Remember @a row for @a column without changing the current desktop.
+     * Used by the pager to preview another row in an inactive column.
+     */
+    void setColumnRow(uint column, uint row);
+
     enum class Direction {
         Up,
         Down,

@@ -50,5 +50,17 @@
     <method name="removeDesktop">
       <arg name="id" type="s" direction="in"/>
     </method>
+    <method name="setColumnRow">
+      <arg name="column" type="u" direction="in"/>
+      <arg name="row" type="u" direction="in"/>
+    </method>
+    <method name="currentOnOutput">
+      <arg name="outputName" type="s" direction="in"/>
+      <arg name="desktopId" type="s" direction="out"/>
+    </method>
+    <method name="setCurrentOnOutput">
+      <arg name="desktopId" type="s" direction="in"/>
+      <arg name="outputName" type="s" direction="in"/>
+    </method>
   </interface>
 </node>
