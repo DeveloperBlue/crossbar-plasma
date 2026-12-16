@@ -60,10 +60,18 @@ jobs:
           ccache -s || true
 
       - name: Smoke-install into DESTDIR
+        shell: bash
         run: |
+          set -euo pipefail
           STAGE="${GITHUB_WORKSPACE}/stage-smoke"
           rm -rf "$STAGE"
           DESTDIR="$STAGE" cmake --install "$BUILD_DIR"
           test -x "$STAGE$PREFIX/bin/kwin_wayland"
-          test -e "$STAGE$PREFIX/lib/"*"/libkwin.so"* || test -e "$STAGE$PREFIX/lib/libkwin.so"*
+          # libkwin may land in lib/ or lib/<triplet>/
+          if ! compgen -G "$STAGE$PREFIX/lib/libkwin.so*" > /dev/null \
+             && ! compgen -G "$STAGE$PREFIX/lib/*/libkwin.so*" > /dev/null; then
+            echo "libkwin.so not found under $STAGE$PREFIX/lib" >&2
+            find "$STAGE$PREFIX" -name 'libkwin.so*' | head
+            exit 1
+          fi
           echo "Smoke install OK"
