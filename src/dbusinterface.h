@@ -209,6 +209,14 @@ class VirtualDesktopManagerDBusInterface : public QObject
      * Remembered row index for each column (independent column navigation).
      */
     Q_PROPERTY(QList<uint> columnRows READ columnRows NOTIFY columnRowsChanged)
+    /**
+     * Per-column desktop counts for an irregular layout; empty if rectangular.
+     */
+    Q_PROPERTY(QList<uint> columnHeights READ columnHeights NOTIFY columnLayoutChanged)
+    /**
+     * Local home row index per column (0 = top of that column).
+     */
+    Q_PROPERTY(QList<uint> columnHomes READ columnHomes NOTIFY columnLayoutChanged)
 
 public:
     VirtualDesktopManagerDBusInterface(VirtualDesktopManager *parent);
@@ -227,6 +235,8 @@ public:
 
     KWin::DBusDesktopDataVector desktops() const;
     QList<uint> columnRows() const;
+    QList<uint> columnHeights() const;
+    QList<uint> columnHomes() const;
 
 Q_SIGNALS:
     void countChanged(uint count);
@@ -238,6 +248,7 @@ Q_SIGNALS:
     void desktopCreated(const QString &id, KWin::DBusDesktopDataStruct);
     void desktopRemoved(const QString &id);
     void columnRowsChanged();
+    void columnLayoutChanged();
 
 public Q_SLOTS:
     /**
@@ -258,6 +269,11 @@ public Q_SLOTS:
      * when per-output virtual desktops are enabled.
      */
     void setCurrentOnOutput(const QString &desktopId, const QString &outputName);
+    /**
+     * Set irregular column heights and local home indices.
+     * Empty lists clear the layout and restore rectangular rows.
+     */
+    void setColumnLayout(const QList<uint> &heights, const QList<uint> &homes);
 
 private:
     VirtualDesktopManager *m_manager;

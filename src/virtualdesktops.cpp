@@ -174,6 +174,21 @@ void VirtualDesktopGrid::update(const QSize &size, const QList<VirtualDesktop *>
     }
 }
 
+void VirtualDesktopGrid::update(const QList<QList<VirtualDesktop *>> &rows)
+{
+    m_grid = rows;
+    int width = 0;
+    for (QList<VirtualDesktop *> &row : m_grid) {
+        width = std::max(width, int(row.size()));
+    }
+    for (QList<VirtualDesktop *> &row : m_grid) {
+        while (row.size() < width) {
+            row.append(nullptr);
+        }
+    }
+    m_size = QSize(width, m_grid.size());
+}
+
 QPoint VirtualDesktopGrid::gridCoords(uint id) const
 {
     return gridCoords(VirtualDesktopManager::self()->desktopForX11Id(id));
@@ -194,7 +209,7 @@ QPoint VirtualDesktopGrid::gridCoords(VirtualDesktop *vd) const
 
 VirtualDesktop *VirtualDesktopGrid::at(const QPoint &coords) const
 {
-    if (coords.y() >= m_grid.count()) {
+    if (coords.y() < 0 || coords.x() < 0 || coords.y() >= m_grid.count()) {
         return nullptr;
     }
     const auto &row = m_grid.at(coords.y());
@@ -687,10 +702,15 @@ uint VirtualDesktopManager::rows() const
 
 void VirtualDesktopManager::setRows(uint rows)
 {
-    if (rows == 0 || rows > count() || rows == m_rows) {
+    if (rows == 0 || rows > count()) {
+        return;
+    }
+    const bool clearingLayout = !m_columnHeights.isEmpty();
+    if (!clearingLayout && rows == m_rows) {
         return;
     }
 
+    clearColumnLayout();
     m_rows = rows;
 
     updateLayout();
@@ -715,16 +735,153 @@ void VirtualDesktopManager::updateRootInfo()
 #endif
 }
 
-void VirtualDesktopManager::updateLayout()
+bool VirtualDesktopManager::isColumnLayoutValid() const
 {
-    m_rows = std::min(m_rows, count());
+    if (m_columnHeights.isEmpty() || m_columnHeights.size() != m_columnHomes.size()) {
+        return false;
+    }
+    uint sum = 0;
+    for (int i = 0; i < m_columnHeights.size(); ++i) {
+        const uint height = m_columnHeights.at(i);
+        const uint home = m_columnHomes.at(i);
+        if (height == 0 || home >= height) {
+            return false;
+        }
+        sum += height;
+        if (sum > maximum()) {
+            return false;
+        }
+    }
+    return sum == count();
+}
 
-    int columns = count() / m_rows;
-    if (count() % m_rows > 0) {
-        columns++;
+uint VirtualDesktopManager::columnHomeGridRow(int column) const
+{
+    if (!isColumnLayoutValid() || column < 0 || column >= m_columnHomes.size()) {
+        return 0;
+    }
+    uint maxHome = 0;
+    for (uint home : m_columnHomes) {
+        maxHome = std::max(maxHome, home);
+    }
+    return maxHome; // all homes share the spine
+}
+
+void VirtualDesktopManager::clearColumnLayout()
+{
+    if (m_columnHeights.isEmpty() && m_columnHomes.isEmpty()) {
+        return;
+    }
+    m_columnHeights.clear();
+    m_columnHomes.clear();
+    Q_EMIT columnLayoutChanged();
+}
+
+QList<uint> VirtualDesktopManager::columnHeights() const
+{
+    return m_columnHeights;
+}
+
+QList<uint> VirtualDesktopManager::columnHomes() const
+{
+    return m_columnHomes;
+}
+
+void VirtualDesktopManager::setColumnLayout(const QList<uint> &heights, const QList<uint> &homes)
+{
+    if (heights.isEmpty() && homes.isEmpty()) {
+        if (m_columnHeights.isEmpty()) {
+            return;
+        }
+        clearColumnLayout();
+        updateLayout();
+        if (!s_loadingDesktopSettings) {
+            save();
+        }
+        return;
     }
 
-    m_grid.update(QSize(columns, m_rows), m_desktops);
+    if (heights.size() != homes.size() || heights.isEmpty()) {
+        return;
+    }
+
+    uint sum = 0;
+    for (int i = 0; i < heights.size(); ++i) {
+        if (heights.at(i) == 0 || homes.at(i) >= heights.at(i)) {
+            return;
+        }
+        sum += heights.at(i);
+        if (sum > maximum()) {
+            return;
+        }
+    }
+
+    m_columnHeights = heights;
+    m_columnHomes = homes;
+    Q_EMIT columnLayoutChanged();
+
+    if (sum != count()) {
+        setCount(sum);
+    } else {
+        updateLayout();
+    }
+
+    // New layout: land every column on its home spine cell
+    ensureColumnRowsSize();
+    for (int i = 0; i < m_columnRows.size(); ++i) {
+        m_columnRows[i] = columnHomeGridRow(i);
+    }
+    Q_EMIT columnRowsChanged();
+
+    if (!s_loadingDesktopSettings) {
+        save();
+    }
+}
+
+void VirtualDesktopManager::updateLayout()
+{
+    if (!m_columnHeights.isEmpty() && !isColumnLayoutValid()) {
+        clearColumnLayout();
+    }
+
+    int columns = 0;
+
+    if (isColumnLayoutValid()) {
+        uint maxHome = 0;
+        uint maxBelow = 0;
+        for (int i = 0; i < m_columnHeights.size(); ++i) {
+            maxHome = std::max(maxHome, m_columnHomes.at(i));
+            maxBelow = std::max(maxBelow, m_columnHeights.at(i) - 1 - m_columnHomes.at(i));
+        }
+        columns = m_columnHeights.size();
+        m_rows = 1 + maxHome + maxBelow;
+        const int spineY = int(maxHome);
+
+        QList<QList<VirtualDesktop *>> cells;
+        cells.reserve(int(m_rows));
+        for (int y = 0; y < int(m_rows); ++y) {
+            cells.append(QList<VirtualDesktop *>(columns, nullptr));
+        }
+
+        int deskIndex = 0;
+        for (int x = 0; x < columns; ++x) {
+            const int top = spineY - int(m_columnHomes.at(x));
+            for (uint local = 0; local < m_columnHeights.at(x); ++local) {
+                cells[top + int(local)][x] = m_desktops.at(deskIndex++);
+            }
+        }
+        m_grid.update(cells);
+    } else {
+        m_rows = std::min(m_rows, count());
+
+        columns = count() / m_rows;
+        if (count() % m_rows > 0) {
+            columns++;
+        }
+
+        m_grid.update(QSize(columns, m_rows), m_desktops);
+    }
+
     ensureColumnRowsSize();
     if (m_current) {
         syncColumnRowFromDesktop(m_current);
@@ -762,17 +919,26 @@ void VirtualDesktopManager::ensureColumnRowsSize()
 {
     const QList<uint> previous = m_columnRows;
     const int width = m_grid.width();
-    const int height = m_grid.height();
     if (m_columnRows.size() > width) {
         m_columnRows.resize(width);
     }
     while (m_columnRows.size() < width) {
-        m_columnRows.append(0);
+        const int column = m_columnRows.size();
+        m_columnRows.append(columnHomeGridRow(column));
     }
-    if (height > 0) {
-        for (uint &row : m_columnRows) {
-            if (row >= uint(height)) {
-                row = uint(height - 1);
+    for (int column = 0; column < m_columnRows.size(); ++column) {
+        const int row = int(m_columnRows.at(column));
+        if (m_grid.at(QPoint(column, row))) {
+            continue;
+        }
+        m_columnRows[column] = columnHomeGridRow(column);
+        if (!m_grid.at(QPoint(column, int(m_columnRows.at(column))))) {
+            // Fall back to any desktop in the column
+            if (VirtualDesktop *vd = desktopInColumn(column, int(m_columnRows.at(column)))) {
+                const QPoint coords = m_grid.gridCoords(vd);
+                if (coords.x() == column) {
+                    m_columnRows[column] = uint(std::max(0, coords.y()));
+                }
             }
         }
     }
@@ -868,6 +1034,26 @@ void VirtualDesktopManager::load()
         m_columnRows.append(ok ? row : 0);
     }
 
+    m_columnHeights.clear();
+    m_columnHomes.clear();
+    const QStringList heightEntries = group.readEntry(QStringLiteral("ColumnHeights"), QStringList());
+    const QStringList homeEntries = group.readEntry(QStringLiteral("ColumnHomes"), QStringList());
+    if (!heightEntries.isEmpty() && heightEntries.size() == homeEntries.size()) {
+        for (int i = 0; i < heightEntries.size(); ++i) {
+            bool heightOk = false;
+            bool homeOk = false;
+            const uint height = heightEntries.at(i).toUInt(&heightOk);
+            const uint home = homeEntries.at(i).toUInt(&homeOk);
+            if (!heightOk || !homeOk || height == 0 || home >= height) {
+                m_columnHeights.clear();
+                m_columnHomes.clear();
+                break;
+            }
+            m_columnHeights.append(height);
+            m_columnHomes.append(home);
+        }
+    }
+
     updateLayout();
 
     s_loadingDesktopSettings = false;
@@ -924,6 +1110,24 @@ void VirtualDesktopManager::save()
         columnRows.append(QString::number(row));
     }
     group.writeEntry(QStringLiteral("ColumnRows"), columnRows);
+
+    QStringList columnHeights;
+    QStringList columnHomes;
+    columnHeights.reserve(m_columnHeights.size());
+    columnHomes.reserve(m_columnHomes.size());
+    for (uint height : std::as_const(m_columnHeights)) {
+        columnHeights.append(QString::number(height));
+    }
+    for (uint home : std::as_const(m_columnHomes)) {
+        columnHomes.append(QString::number(home));
+    }
+    if (columnHeights.isEmpty()) {
+        group.deleteEntry(QStringLiteral("ColumnHeights"));
+        group.deleteEntry(QStringLiteral("ColumnHomes"));
+    } else {
+        group.writeEntry(QStringLiteral("ColumnHeights"), columnHeights);
+        group.writeEntry(QStringLiteral("ColumnHomes"), columnHomes);
+    }
 
     // Save to disk
     group.sync();

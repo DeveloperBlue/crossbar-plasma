@@ -88,6 +88,11 @@ public:
     VirtualDesktopGrid();
     ~VirtualDesktopGrid();
     void update(const QSize &size, const QList<VirtualDesktop *> &desktops);
+    /**
+     * Replace the grid with an explicit row-major cell matrix.
+     * Rows may contain nullptr for holes (uneven column heights).
+     */
+    void update(const QList<QList<VirtualDesktop *>> &rows);
 
     /**
      * @returns The coords of desktop @a id in grid units.
@@ -227,6 +232,25 @@ public:
      * Used by the pager to preview another row in an inactive column.
      */
     void setColumnRow(uint column, uint row);
+
+    /**
+     * Per-column desktop counts when using an irregular column layout.
+     * Empty means legacy rectangular rows × columns.
+     */
+    QList<uint> columnHeights() const;
+
+    /**
+     * Local home (default) row index within each column, 0 = top of that column.
+     * Same length as columnHeights() when a column layout is active.
+     */
+    QList<uint> columnHomes() const;
+
+    /**
+     * Enable or replace the irregular column layout.
+     * @p heights and @p homes must be the same size; each home must be < height.
+     * Desktop count becomes sum(heights). Empty lists clear the layout.
+     */
+    void setColumnLayout(const QList<uint> &heights, const QList<uint> &homes);
 
     enum class Direction {
         Up,
@@ -462,6 +486,11 @@ Q_SIGNALS:
      */
     void columnRowsChanged();
 
+    /**
+     * Signal emitted whenever columnHeights / columnHomes change.
+     */
+    void columnLayoutChanged();
+
 private Q_SLOTS:
     /**
      * Common slot for all "Switch to Desktop n" shortcuts.
@@ -547,10 +576,15 @@ private:
     void ensureColumnRowsSize();
     void syncColumnRowFromDesktop(VirtualDesktop *desktop);
     VirtualDesktop *desktopInColumn(int column, int preferredRow) const;
+    bool isColumnLayoutValid() const;
+    uint columnHomeGridRow(int column) const;
+    void clearColumnLayout();
 
     QList<VirtualDesktop *> m_desktops;
     QPointer<VirtualDesktop> m_current;
     QList<uint> m_columnRows; ///< Last active row index per column
+    QList<uint> m_columnHeights; ///< Irregular layout: desktops per column
+    QList<uint> m_columnHomes; ///< Irregular layout: local home index per column
     quint32 m_rows = 2;
     bool m_navigationWrapsAround;
     VirtualDesktopGrid m_grid;

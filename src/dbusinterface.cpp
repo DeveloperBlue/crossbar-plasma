@@ -314,6 +314,7 @@ VirtualDesktopManagerDBusInterface::VirtualDesktopManagerDBusInterface(VirtualDe
     connect(m_manager, &VirtualDesktopManager::rowsChanged, this, &VirtualDesktopManagerDBusInterface::rowsChanged);
 
     connect(m_manager, &VirtualDesktopManager::columnRowsChanged, this, &VirtualDesktopManagerDBusInterface::columnRowsChanged);
+    connect(m_manager, &VirtualDesktopManager::columnLayoutChanged, this, &VirtualDesktopManagerDBusInterface::columnLayoutChanged);
 
     const QList<VirtualDesktop *> allDesks = m_manager->desktops();
     for (auto *vd : allDesks) {
@@ -420,9 +421,24 @@ QList<uint> VirtualDesktopManagerDBusInterface::columnRows() const
     return m_manager->columnRows();
 }
 
+QList<uint> VirtualDesktopManagerDBusInterface::columnHeights() const
+{
+    return m_manager->columnHeights();
+}
+
+QList<uint> VirtualDesktopManagerDBusInterface::columnHomes() const
+{
+    return m_manager->columnHomes();
+}
+
 void VirtualDesktopManagerDBusInterface::setColumnRow(uint column, uint row)
 {
     m_manager->setColumnRow(column, row);
+}
+
+void VirtualDesktopManagerDBusInterface::setColumnLayout(const QList<uint> &heights, const QList<uint> &homes)
+{
+    m_manager->setColumnLayout(heights, homes);
 }
 
 QString VirtualDesktopManagerDBusInterface::currentOnOutput(const QString &outputName) const
