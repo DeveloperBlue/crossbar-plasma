@@ -50,6 +50,10 @@ class DesktopsModel : public QAbstractListModel
     Q_PROPERTY(bool serverModified READ serverModified NOTIFY serverModifiedChanged)
     Q_PROPERTY(int rows READ rows WRITE setRows NOTIFY rowsChanged)
     Q_PROPERTY(int desktopCount READ desktopCount NOTIFY desktopCountChanged)
+    Q_PROPERTY(bool supportsColumnLayout READ supportsColumnLayout NOTIFY supportsColumnLayoutChanged)
+    Q_PROPERTY(bool hasColumnLayout READ hasColumnLayout NOTIFY columnLayoutChanged)
+    Q_PROPERTY(QVariantList columnHeights READ columnHeightsVariant NOTIFY columnLayoutChanged)
+    Q_PROPERTY(QVariantList columnHomes READ columnHomesVariant NOTIFY columnLayoutChanged)
 
 public:
     enum AdditionalRoles {
@@ -78,10 +82,26 @@ public:
 
     int desktopCount() const;
 
+    bool supportsColumnLayout() const;
+    bool hasColumnLayout() const;
+    QVariantList columnHeightsVariant() const;
+    QVariantList columnHomesVariant() const;
+
     QString createDesktopName() const;
     Q_INVOKABLE void createDesktop();
     Q_INVOKABLE void removeDesktop(const QString &id);
     Q_INVOKABLE void setDesktopName(const QString &id, const QString &name);
+
+    Q_INVOKABLE void addColumn();
+    Q_INVOKABLE void removeColumn(int column);
+    Q_INVOKABLE void addAbove(int column);
+    Q_INVOKABLE void addBelow(int column);
+    Q_INVOKABLE void removeAbove(int column);
+    Q_INVOKABLE void removeBelow(int column);
+    Q_INVOKABLE void removeCell(int column, int localIndex);
+    Q_INVOKABLE void setHome(int column, int localIndex);
+    Q_INVOKABLE QString desktopNameAt(int column, int localIndex) const;
+    Q_INVOKABLE QString desktopIdAt(int column, int localIndex) const;
 
     Q_INVOKABLE void syncWithServer();
 
@@ -97,6 +117,8 @@ Q_SIGNALS:
     void serverModifiedChanged() const;
     void rowsChanged() const;
     void desktopCountChanged();
+    void supportsColumnLayoutChanged();
+    void columnLayoutChanged();
 
 protected Q_SLOTS:
     void reset();
@@ -105,20 +127,34 @@ protected Q_SLOTS:
     void desktopRemoved(const QString &id);
     void desktopDataChanged(const QString &id, const KWin::DBusDesktopDataStruct &data);
     void desktopRowsChanged(uint rows);
+    void desktopColumnLayoutChanged();
     void updateModifiedState(bool server = false);
     void handleCallError();
 
 private:
+    int desktopIndexAt(int column, int localRow) const;
+    void insertDesktopAt(int listIndex);
+    void removeDesktopAt(int listIndex);
+    void ensureColumnLayoutProjection();
+    bool isRectangularProjection() const;
+    bool layoutMatchesServer() const;
+    void syncColumnLayoutToServer();
+
     QDBusServiceWatcher *m_serviceWatcher;
     QString m_error;
     bool m_userModified;
     bool m_serverModified;
+    bool m_supportsColumnLayout = false;
     QStringList m_serverSideDesktops;
     QHash<QString, QString> m_serverSideNames;
     int m_serverSideRows;
+    QList<int> m_serverSideColumnHeights;
+    QList<int> m_serverSideColumnHomes;
     QStringList m_desktops;
     QHash<QString, QString> m_names;
     int m_rows;
+    QList<int> m_columnHeights;
+    QList<int> m_columnHomes;
     int m_pendingCalls = 0;
 };
 

@@ -83,6 +83,14 @@ DesktopsModel::DesktopsModel(QObject *parent)
                              QStringLiteral("rowsChanged"),
                              this,
                              SLOT(desktopRowsChanged(uint)));
+
+                         QDBusConnection::sessionBus().disconnect(
+                             s_serviceName,
+                             s_virtDesktopsPath,
+                             s_virtualDesktopsInterface,
+                             QStringLiteral("columnLayoutChanged"),
+                             this,
+                             SLOT(desktopColumnLayoutChanged()));
                      });
 
     reset();
@@ -116,6 +124,10 @@ QVariant DesktopsModel::data(const QModelIndex &index, int role) const
     } else if (role == Id) {
         return m_desktops.at(index.row());
     } else if (role == DesktopRow) {
+        if (hasColumnLayout()) {
+            // Flat list while editing an irregular layout
+            return 1;
+        }
         const int rows = std::max(m_rows, 1);
         const int perRow = std::ceil((qreal)m_desktops.count() / (qreal)rows);
 
@@ -169,14 +181,23 @@ void DesktopsModel::setRows(int rows)
         return;
     }
 
-    if (m_rows != rows) {
-        m_rows = rows;
-
-        Q_EMIT rowsChanged();
-        Q_EMIT dataChanged(index(0, 0), index(m_desktops.count() - 1, 0), QList<int>{DesktopRow});
-
-        updateModifiedState();
+    const bool clearingLayout = !m_columnHeights.isEmpty();
+    if (!clearingLayout && m_rows == rows) {
+        return;
     }
+
+    if (clearingLayout) {
+        m_columnHeights.clear();
+        m_columnHomes.clear();
+        Q_EMIT columnLayoutChanged();
+    }
+
+    m_rows = rows;
+
+    Q_EMIT rowsChanged();
+    Q_EMIT dataChanged(index(0, 0), index(m_desktops.count() - 1, 0), QList<int>{DesktopRow});
+
+    updateModifiedState();
 }
 
 int DesktopsModel::desktopCount() const
@@ -184,15 +205,283 @@ int DesktopsModel::desktopCount() const
     return rowCount();
 }
 
-QString DesktopsModel::createDesktopName() const
+bool DesktopsModel::supportsColumnLayout() const
 {
-    const QStringList nameValues = m_names.values();
-    for (int index = 1;; ++index) {
-        const QString desktopName = i18ncp("A numbered name for virtual desktops", "Desktop %1", "Desktop %1", index);
-        if (!nameValues.contains(desktopName)) {
-            return desktopName;
+    return m_supportsColumnLayout;
+}
+
+bool DesktopsModel::hasColumnLayout() const
+{
+    return !m_columnHeights.isEmpty() && m_columnHeights.size() == m_columnHomes.size();
+}
+
+QVariantList DesktopsModel::columnHeightsVariant() const
+{
+    QVariantList list;
+    list.reserve(m_columnHeights.size());
+    for (int height : m_columnHeights) {
+        list.append(height);
+    }
+    return list;
+}
+
+QVariantList DesktopsModel::columnHomesVariant() const
+{
+    QVariantList list;
+    list.reserve(m_columnHomes.size());
+    for (int home : m_columnHomes) {
+        list.append(home);
+    }
+    return list;
+}
+
+int DesktopsModel::desktopIndexAt(int column, int localRow) const
+{
+    if (column < 0 || column >= m_columnHeights.size() || localRow < 0) {
+        return -1;
+    }
+    int index = 0;
+    for (int c = 0; c < column; ++c) {
+        index += m_columnHeights.at(c);
+    }
+    if (localRow >= m_columnHeights.at(column)) {
+        return -1;
+    }
+    return index + localRow;
+}
+
+void DesktopsModel::insertDesktopAt(int listIndex)
+{
+    listIndex = std::clamp(listIndex, 0, int(m_desktops.count()));
+    beginInsertRows(QModelIndex(), listIndex, listIndex);
+    const QString dummyId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    m_desktops.insert(listIndex, dummyId);
+    m_names[dummyId] = createDesktopName();
+    endInsertRows();
+    Q_EMIT desktopCountChanged();
+}
+
+void DesktopsModel::removeDesktopAt(int listIndex)
+{
+    if (listIndex < 0 || listIndex >= m_desktops.count() || m_desktops.count() <= 1) {
+        return;
+    }
+    beginRemoveRows(QModelIndex(), listIndex, listIndex);
+    const QString id = m_desktops.takeAt(listIndex);
+    m_names.remove(id);
+    endRemoveRows();
+    Q_EMIT desktopCountChanged();
+}
+
+void DesktopsModel::ensureColumnLayoutProjection()
+{
+    if (!ready() || hasColumnLayout()) {
+        return;
+    }
+
+    // Keep desktop order as-is. Pack into columns of height == rows so the
+    // builder can edit without a mode switch or list reorder.
+    m_columnHeights.clear();
+    m_columnHomes.clear();
+
+    if (m_desktops.isEmpty()) {
+        m_columnHeights.append(1);
+        m_columnHomes.append(0);
+        insertDesktopAt(0);
+    } else {
+        const int rows = std::max(m_rows, 1);
+        const int columns = std::max(1, int(std::ceil(qreal(m_desktops.count()) / qreal(rows))));
+        int remaining = m_desktops.count();
+        for (int column = 0; column < columns; ++column) {
+            const int height = std::min(rows, remaining);
+            m_columnHeights.append(height);
+            m_columnHomes.append(0);
+            remaining -= height;
         }
     }
+
+    Q_EMIT columnLayoutChanged();
+    Q_EMIT dataChanged(index(0, 0), index(m_desktops.count() - 1, 0), QList<int>{DesktopRow});
+}
+
+bool DesktopsModel::isRectangularProjection() const
+{
+    if (!hasColumnLayout() || m_desktops.isEmpty()) {
+        return false;
+    }
+    const int rows = std::max(m_rows, 1);
+    const int columns = std::max(1, int(std::ceil(qreal(m_desktops.count()) / qreal(rows))));
+    if (m_columnHeights.size() != columns || m_columnHomes.size() != columns) {
+        return false;
+    }
+    int remaining = m_desktops.count();
+    for (int column = 0; column < columns; ++column) {
+        const int height = std::min(rows, remaining);
+        if (m_columnHeights.at(column) != height || m_columnHomes.at(column) != 0) {
+            return false;
+        }
+        remaining -= height;
+    }
+    return remaining == 0;
+}
+
+void DesktopsModel::addColumn()
+{
+    if (!ready()) {
+        return;
+    }
+    if (!hasColumnLayout()) {
+        ensureColumnLayoutProjection();
+    }
+    m_columnHeights.append(1);
+    m_columnHomes.append(0);
+    insertDesktopAt(m_desktops.count());
+    Q_EMIT columnLayoutChanged();
+    updateModifiedState();
+}
+
+void DesktopsModel::removeColumn(int column)
+{
+    if (!hasColumnLayout() || column < 0 || column >= m_columnHeights.size() || m_columnHeights.size() <= 1) {
+        return;
+    }
+    const int height = m_columnHeights.at(column);
+    const int start = desktopIndexAt(column, 0);
+    for (int i = 0; i < height; ++i) {
+        removeDesktopAt(start);
+    }
+    m_columnHeights.removeAt(column);
+    m_columnHomes.removeAt(column);
+    Q_EMIT columnLayoutChanged();
+    updateModifiedState();
+}
+
+void DesktopsModel::addAbove(int column)
+{
+    if (!hasColumnLayout() || column < 0 || column >= m_columnHeights.size()) {
+        return;
+    }
+    const int insertAt = desktopIndexAt(column, 0);
+    insertDesktopAt(insertAt);
+    m_columnHeights[column] += 1;
+    m_columnHomes[column] += 1;
+    Q_EMIT columnLayoutChanged();
+    updateModifiedState();
+}
+
+void DesktopsModel::addBelow(int column)
+{
+    if (!hasColumnLayout() || column < 0 || column >= m_columnHeights.size()) {
+        return;
+    }
+    const int insertAt = desktopIndexAt(column, 0) + m_columnHeights.at(column);
+    insertDesktopAt(insertAt);
+    m_columnHeights[column] += 1;
+    Q_EMIT columnLayoutChanged();
+    updateModifiedState();
+}
+
+void DesktopsModel::removeAbove(int column)
+{
+    if (!hasColumnLayout() || column < 0 || column >= m_columnHeights.size()) {
+        return;
+    }
+    if (m_columnHeights.at(column) <= 1 || m_columnHomes.at(column) <= 0) {
+        return;
+    }
+    removeDesktopAt(desktopIndexAt(column, 0));
+    m_columnHeights[column] -= 1;
+    m_columnHomes[column] -= 1;
+    Q_EMIT columnLayoutChanged();
+    updateModifiedState();
+}
+
+void DesktopsModel::removeBelow(int column)
+{
+    if (!hasColumnLayout() || column < 0 || column >= m_columnHeights.size()) {
+        return;
+    }
+    const int height = m_columnHeights.at(column);
+    const int home = m_columnHomes.at(column);
+    if (height <= 1 || home >= height - 1) {
+        return;
+    }
+    removeDesktopAt(desktopIndexAt(column, height - 1));
+    m_columnHeights[column] -= 1;
+    Q_EMIT columnLayoutChanged();
+    updateModifiedState();
+}
+
+void DesktopsModel::setHome(int column, int localIndex)
+{
+    if (!hasColumnLayout() || column < 0 || column >= m_columnHeights.size()) {
+        return;
+    }
+    if (localIndex < 0 || localIndex >= m_columnHeights.at(column)) {
+        return;
+    }
+    if (m_columnHomes.at(column) == localIndex) {
+        return;
+    }
+    m_columnHomes[column] = localIndex;
+    Q_EMIT columnLayoutChanged();
+    updateModifiedState();
+}
+
+void DesktopsModel::removeCell(int column, int localIndex)
+{
+    if (!hasColumnLayout() || column < 0 || column >= m_columnHeights.size()) {
+        return;
+    }
+    if (localIndex < 0 || localIndex >= m_columnHeights.at(column)) {
+        return;
+    }
+    if (m_desktops.count() <= 1) {
+        return;
+    }
+
+    if (m_columnHeights.at(column) == 1) {
+        if (m_columnHeights.size() <= 1) {
+            return;
+        }
+        removeColumn(column);
+        return;
+    }
+
+    removeDesktopAt(desktopIndexAt(column, localIndex));
+    m_columnHeights[column] -= 1;
+    if (localIndex < m_columnHomes.at(column)) {
+        m_columnHomes[column] -= 1;
+    }
+    if (m_columnHomes.at(column) >= m_columnHeights.at(column)) {
+        m_columnHomes[column] = m_columnHeights.at(column) - 1;
+    }
+    Q_EMIT columnLayoutChanged();
+    updateModifiedState();
+}
+
+QString DesktopsModel::desktopNameAt(int column, int localIndex) const
+{
+    const int deskIndex = desktopIndexAt(column, localIndex);
+    if (deskIndex < 0 || deskIndex >= m_desktops.count()) {
+        return {};
+    }
+    return m_names.value(m_desktops.at(deskIndex));
+}
+
+QString DesktopsModel::desktopIdAt(int column, int localIndex) const
+{
+    const int deskIndex = desktopIndexAt(column, localIndex);
+    if (deskIndex < 0 || deskIndex >= m_desktops.count()) {
+        return {};
+    }
+    return m_desktops.at(deskIndex);
+}
+
+QString DesktopsModel::createDesktopName() const
+{
+    // Caller inserts the desktop first; count is the 1-based index of the new one.
+    return i18ncp("A numbered name for virtual desktops", "Desktop %1", "Desktop %1", m_desktops.count());
 }
 
 void DesktopsModel::createDesktop()
@@ -312,10 +601,18 @@ void DesktopsModel::syncWithServer()
         }
     }
 
-    // Sync ids. Replace dummy ids in the process.
+    // Replace local dummy ids with server ids at the same positions.
+    // Never remap when local still holds a real server id (that would scramble
+    // names after a local reorder).
     for (int i = 0; i < m_serverSideDesktops.count(); ++i) {
         const QString oldId = m_desktops.at(i);
         const QString &newId = m_serverSideDesktops.at(i);
+        if (oldId == newId) {
+            continue;
+        }
+        if (m_serverSideDesktops.contains(oldId)) {
+            continue;
+        }
         m_desktops[i] = newId;
         m_names[newId] = m_names.take(oldId);
     }
@@ -352,8 +649,13 @@ void DesktopsModel::syncWithServer()
                 // until everything is in sync..
     }
 
-    // Sync rows.
-    if (m_rows != m_serverSideRows) {
+    // Sync column layout / rows.
+    if (!layoutMatchesServer()) {
+        syncColumnLayoutToServer();
+        return;
+    }
+
+    if (!hasColumnLayout() && m_rows != m_serverSideRows) {
         auto call = QDBusMessage::createMethodCall(
             s_serviceName,
             s_virtDesktopsPath,
@@ -369,6 +671,55 @@ void DesktopsModel::syncWithServer()
         const QDBusPendingCallWatcher *watcher = new QDBusPendingCallWatcher(pending, this);
         QObject::connect(watcher, &QDBusPendingCallWatcher::finished, this, callFinished);
     }
+}
+
+bool DesktopsModel::layoutMatchesServer() const
+{
+    if (m_columnHeights == m_serverSideColumnHeights && m_columnHomes == m_serverSideColumnHomes) {
+        return true;
+    }
+    // Local rectangular projection of a still-rectangular server: not dirty yet.
+    return m_supportsColumnLayout
+        && m_serverSideColumnHeights.isEmpty()
+        && m_serverSideColumnHomes.isEmpty()
+        && isRectangularProjection();
+}
+
+void DesktopsModel::syncColumnLayoutToServer()
+{
+    auto call = QDBusMessage::createMethodCall(
+        s_serviceName,
+        s_virtDesktopsPath,
+        s_virtualDesktopsInterface,
+        QStringLiteral("setColumnLayout"));
+
+    QList<uint> heights;
+    QList<uint> homes;
+    heights.reserve(m_columnHeights.size());
+    homes.reserve(m_columnHomes.size());
+    for (int height : m_columnHeights) {
+        heights.append(uint(height));
+    }
+    for (int home : m_columnHomes) {
+        homes.append(uint(home));
+    }
+    call.setArguments({QVariant::fromValue(heights), QVariant::fromValue(homes)});
+
+    ++m_pendingCalls;
+    QDBusPendingCall pending = QDBusConnection::sessionBus().asyncCall(call);
+    const auto *watcher = new QDBusPendingCallWatcher(pending, this);
+    QObject::connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, heights = m_columnHeights, homes = m_columnHomes](QDBusPendingCallWatcher *call) {
+        const bool ok = !QDBusPendingReply<void>(*call).isError();
+        if (!ok) {
+            handleCallError();
+        } else {
+            m_serverSideColumnHeights = heights;
+            m_serverSideColumnHomes = homes;
+        }
+        --m_pendingCalls;
+        call->deleteLater();
+        updateModifiedState(/* server */ true);
+    });
 }
 
 void DesktopsModel::reset()
@@ -395,7 +746,13 @@ bool DesktopsModel::needsSave() const
 
 bool DesktopsModel::isDefaults() const
 {
-    return m_rows == 2 && m_desktops.count() == 1;
+    if (m_desktops.count() != 1) {
+        return false;
+    }
+    if (m_supportsColumnLayout) {
+        return m_columnHeights == QList<int>{1} && m_columnHomes == QList<int>{0};
+    }
+    return m_rows == 2 && !hasColumnLayout();
 }
 
 void DesktopsModel::defaults()
@@ -407,10 +764,19 @@ void DesktopsModel::defaults()
         const auto desktop = m_desktops.takeLast();
         m_names.remove(desktop);
     }
-    setRows(2);
+    m_rows = 2;
+    if (m_supportsColumnLayout) {
+        m_columnHeights = {1};
+        m_columnHomes = {0};
+    } else {
+        m_columnHeights.clear();
+        m_columnHomes.clear();
+    }
 
     endResetModel();
 
+    Q_EMIT columnLayoutChanged();
+    Q_EMIT rowsChanged();
     m_userModified = true;
     updateModifiedState();
 }
@@ -420,9 +786,17 @@ void DesktopsModel::load()
     beginResetModel();
     m_desktops = m_serverSideDesktops;
     m_names = m_serverSideNames;
-    setRows(m_serverSideRows);
+    m_rows = m_serverSideRows;
+    m_columnHeights = m_serverSideColumnHeights;
+    m_columnHomes = m_serverSideColumnHomes;
     endResetModel();
 
+    if (m_supportsColumnLayout && !hasColumnLayout()) {
+        ensureColumnLayoutProjection();
+    }
+
+    Q_EMIT rowsChanged();
+    Q_EMIT columnLayoutChanged();
     m_userModified = true;
     updateModifiedState();
 }
@@ -443,12 +817,61 @@ void DesktopsModel::getAllAndConnect(const QDBusMessage &msg)
         newServerSideNames[d.id] = d.name;
     }
 
+    auto toIntList = [](const QVariant &variant) {
+        QList<int> out;
+        QVariant value = variant;
+        if (value.userType() == qMetaTypeId<QDBusVariant>()) {
+            value = value.value<QDBusVariant>().variant();
+        }
+        if (value.userType() == qMetaTypeId<QDBusArgument>()) {
+            const QDBusArgument argument = value.value<QDBusArgument>();
+            argument.beginArray();
+            while (!argument.atEnd()) {
+                uint entry = 0;
+                argument >> entry;
+                out.append(int(entry));
+            }
+            argument.endArray();
+            return out;
+        }
+        if (value.canConvert<QList<uint>>()) {
+            const QList<uint> values = value.value<QList<uint>>();
+            out.reserve(values.size());
+            for (uint entry : values) {
+                out.append(int(entry));
+            }
+            return out;
+        }
+        if (value.canConvert<QVariantList>()) {
+            const QVariantList values = value.toList();
+            out.reserve(values.size());
+            for (const QVariant &entry : values) {
+                out.append(entry.toUInt());
+            }
+        }
+        return out;
+    };
+    const bool supportsColumns = data.contains(QStringLiteral("columnHeights"));
+    if (m_supportsColumnLayout != supportsColumns) {
+        m_supportsColumnLayout = supportsColumns;
+        Q_EMIT supportsColumnLayoutChanged();
+    }
+
+    QList<int> newServerSideHeights = toIntList(data.value(QStringLiteral("columnHeights")));
+    QList<int> newServerSideHomes = toIntList(data.value(QStringLiteral("columnHomes")));
+    if (newServerSideHeights.size() != newServerSideHomes.size()) {
+        newServerSideHeights.clear();
+        newServerSideHomes.clear();
+    }
+
     // If the server-side state changed during a KWin restart, and the
     // user had made notifications, the model should notify about the
     // change.
     if (m_serverSideDesktops != newServerSideDesktops
         || m_serverSideNames != newServerSideNames
-        || m_serverSideRows != newServerSideRows) {
+        || m_serverSideRows != newServerSideRows
+        || m_serverSideColumnHeights != newServerSideHeights
+        || m_serverSideColumnHomes != newServerSideHomes) {
         if (!m_serverSideDesktops.isEmpty() || m_userModified) {
             m_serverModified = true;
             Q_EMIT serverModifiedChanged();
@@ -457,6 +880,8 @@ void DesktopsModel::getAllAndConnect(const QDBusMessage &msg)
         m_serverSideDesktops = newServerSideDesktops;
         m_serverSideNames = newServerSideNames;
         m_serverSideRows = newServerSideRows;
+        m_serverSideColumnHeights = newServerSideHeights;
+        m_serverSideColumnHomes = newServerSideHomes;
     }
 
     // For the case KWin restarts while the KCM was open: If the user had
@@ -468,9 +893,16 @@ void DesktopsModel::getAllAndConnect(const QDBusMessage &msg)
         m_desktops = m_serverSideDesktops;
         m_names = m_serverSideNames;
         m_rows = m_serverSideRows;
+        m_columnHeights = m_serverSideColumnHeights;
+        m_columnHomes = m_serverSideColumnHomes;
         endResetModel();
 
+        if (m_supportsColumnLayout && !hasColumnLayout()) {
+            ensureColumnLayoutProjection();
+        }
+
         Q_EMIT rowsChanged();
+        Q_EMIT columnLayoutChanged();
     }
 
     Q_EMIT readyChanged();
@@ -534,6 +966,18 @@ void DesktopsModel::getAllAndConnect(const QDBusMessage &msg)
         handleConnectionError();
 
         return;
+    }
+
+    connected = QDBusConnection::sessionBus().connect(
+        s_serviceName,
+        s_virtDesktopsPath,
+        s_virtualDesktopsInterface,
+        QStringLiteral("columnLayoutChanged"),
+        this,
+        SLOT(desktopColumnLayoutChanged()));
+
+    if (!connected) {
+        handleConnectionError();
     }
 }
 
@@ -623,29 +1067,91 @@ void DesktopsModel::desktopRowsChanged(uint rows)
     }
 }
 
+void DesktopsModel::desktopColumnLayoutChanged()
+{
+    auto getCall = QDBusMessage::createMethodCall(
+        s_serviceName,
+        s_virtDesktopsPath,
+        s_fdoPropertiesInterface,
+        QStringLiteral("GetAll"));
+    getCall.setArguments({s_virtualDesktopsInterface});
+
+    QDBusPendingCall pending = QDBusConnection::sessionBus().asyncCall(getCall);
+    const auto *watcher = new QDBusPendingCallWatcher(pending, this);
+    QObject::connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *call) {
+        QDBusPendingReply<QVariantMap> reply = *call;
+        call->deleteLater();
+        if (reply.isError()) {
+            return;
+        }
+        const QVariantMap data = reply.value();
+        QList<int> heights;
+        QList<int> homes;
+        for (const QVariant &v : data.value(QStringLiteral("columnHeights")).toList()) {
+            heights.append(v.toInt());
+        }
+        for (const QVariant &v : data.value(QStringLiteral("columnHomes")).toList()) {
+            homes.append(v.toInt());
+        }
+        if (heights.size() != homes.size()) {
+            heights.clear();
+            homes.clear();
+        }
+        if (heights == m_serverSideColumnHeights && homes == m_serverSideColumnHomes) {
+            return;
+        }
+        m_serverSideColumnHeights = heights;
+        m_serverSideColumnHomes = homes;
+        m_serverSideRows = data.value(QStringLiteral("rows")).toInt();
+
+        if (!m_userModified) {
+            m_columnHeights = m_serverSideColumnHeights;
+            m_columnHomes = m_serverSideColumnHomes;
+            m_rows = m_serverSideRows;
+            if (m_supportsColumnLayout && !hasColumnLayout()) {
+                ensureColumnLayoutProjection();
+            }
+            Q_EMIT columnLayoutChanged();
+            Q_EMIT rowsChanged();
+        } else {
+            updateModifiedState(/* server */ true);
+        }
+    });
+}
+
 void DesktopsModel::updateModifiedState(bool server)
 {
-    // Count is the same but contents are not: The user may have
-    // removed and created new desktops in the UI, but there were
-    // no changes to send to the server because number and names
-    // have remained the same. In that case we can just clean
-    // that up here.
+    // Count is the same but contents are not: replace dummy placeholders
+    // with real server ids. Do not treat a reorder of real ids as dummies.
     if (m_desktops.count() == m_serverSideDesktops.count()
         && m_desktops != m_serverSideDesktops) {
-
-        for (int i = 0; i < m_serverSideDesktops.count(); ++i) {
-            const QString oldId = m_desktops.at(i);
-            const QString &newId = m_serverSideDesktops.at(i);
-            m_desktops[i] = newId;
-            m_names[newId] = m_names.take(oldId);
+        bool onlyDummies = true;
+        for (int i = 0; i < m_desktops.count(); ++i) {
+            const QString &localId = m_desktops.at(i);
+            if (localId != m_serverSideDesktops.at(i) && m_serverSideDesktops.contains(localId)) {
+                onlyDummies = false;
+                break;
+            }
         }
+        if (onlyDummies) {
+            for (int i = 0; i < m_serverSideDesktops.count(); ++i) {
+                const QString oldId = m_desktops.at(i);
+                const QString &newId = m_serverSideDesktops.at(i);
+                if (oldId == newId) {
+                    continue;
+                }
+                m_desktops[i] = newId;
+                m_names[newId] = m_names.take(oldId);
+            }
 
-        Q_EMIT dataChanged(index(0, 0), index(rowCount() - 1, 0), QList<int>{Qt::DisplayRole});
+            Q_EMIT dataChanged(index(0, 0), index(rowCount() - 1, 0), QList<int>{Qt::DisplayRole});
+        }
     }
 
     if (m_desktops == m_serverSideDesktops
         && m_names == m_serverSideNames
-        && m_rows == m_serverSideRows) {
+        && m_rows == m_serverSideRows
+        && layoutMatchesServer()) {
 
         m_userModified = false;
         Q_EMIT userModifiedChanged();
