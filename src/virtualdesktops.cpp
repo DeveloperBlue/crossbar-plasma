@@ -739,6 +739,25 @@ QList<uint> VirtualDesktopManager::columnRows() const
     return m_columnRows;
 }
 
+void VirtualDesktopManager::setColumnRow(uint column, uint row)
+{
+    ensureColumnRowsSize();
+    if (int(column) < 0 || int(column) >= m_columnRows.size()) {
+        return;
+    }
+    if (!m_grid.at(QPoint(int(column), int(row)))) {
+        return;
+    }
+    if (m_columnRows.at(int(column)) == row) {
+        return;
+    }
+    m_columnRows[int(column)] = row;
+    Q_EMIT columnRowsChanged();
+    if (!s_loadingDesktopSettings) {
+        save();
+    }
+}
+
 void VirtualDesktopManager::ensureColumnRowsSize()
 {
     const QList<uint> previous = m_columnRows;

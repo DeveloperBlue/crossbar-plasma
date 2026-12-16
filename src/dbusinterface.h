@@ -247,6 +247,17 @@ public Q_SLOTS:
     void createDesktop(uint position, const QString &name);
     void setDesktopName(const QString &id, const QString &name);
     void removeDesktop(const QString &id);
+    void setColumnRow(uint column, uint row);
+    /**
+     * Current virtual desktop id on the named output (connector name, e.g. DP-1).
+     * Empty string if the output is unknown.
+     */
+    QString currentOnOutput(const QString &outputName) const;
+    /**
+     * Switch @p outputName to @p desktopId without changing other outputs
+     * when per-output virtual desktops are enabled.
+     */
+    void setCurrentOnOutput(const QString &desktopId, const QString &outputName);
 
 private:
     VirtualDesktopManager *m_manager;
