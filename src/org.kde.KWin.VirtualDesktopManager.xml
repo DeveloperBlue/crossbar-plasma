@@ -11,6 +11,12 @@
     <property name="columnRows" type="au" access="read">
         <annotation name="org.qtproject.QtDBus.QtTypeName" value="QList&lt;uint&gt;"/>
     </property>
+    <property name="columnHeights" type="au" access="read">
+        <annotation name="org.qtproject.QtDBus.QtTypeName" value="QList&lt;uint&gt;"/>
+    </property>
+    <property name="columnHomes" type="au" access="read">
+        <annotation name="org.qtproject.QtDBus.QtTypeName" value="QList&lt;uint&gt;"/>
+    </property>
 
     <signal name="countChanged">
       <arg name="count" type="u" direction="out"/>
@@ -19,6 +25,7 @@
       <arg name="rows" type="u" direction="out"/>
     </signal>
     <signal name="columnRowsChanged"/>
+    <signal name="columnLayoutChanged"/>
     <signal name="currentChanged">
       <arg name="id" type="s" direction="out"/>
     </signal>
@@ -61,6 +68,12 @@
     <method name="setCurrentOnOutput">
       <arg name="desktopId" type="s" direction="in"/>
       <arg name="outputName" type="s" direction="in"/>
+    </method>
+    <method name="setColumnLayout">
+      <arg name="heights" type="au" direction="in"/>
+      <annotation name="org.qtproject.QtDBus.QtTypeName.In0" value="QList&lt;uint&gt;"/>
+      <arg name="homes" type="au" direction="in"/>
+      <annotation name="org.qtproject.QtDBus.QtTypeName.In1" value="QList&lt;uint&gt;"/>
     </method>
   </interface>
 </node>
