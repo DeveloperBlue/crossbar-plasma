@@ -4,6 +4,15 @@
 set -euo pipefail
 
 export DEBIAN_FRONTEND=noninteractive
+export LANG=C.UTF-8
+export LC_ALL=C.UTF-8
+
+# Enable deb-src when using Ubuntu deb822 sources (CI containers often omit it).
+if [[ -f /etc/apt/sources.list.d/ubuntu.sources ]]; then
+  sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources || true
+elif [[ -f /etc/apt/sources.list ]]; then
+  sed -i 's/^# deb-src/deb-src/' /etc/apt/sources.list || true
+fi
 
 apt-get update -y
 
@@ -22,7 +31,7 @@ else
     build-essential ccache cmake ninja-build pkg-config gettext git ca-certificates
     extra-cmake-modules
     qt6-base-dev qt6-base-private-dev qt6-declarative-dev qt6-declarative-private-dev
-    qt6-tools-dev qt6-tools-dev-tools qt6-wayland-dev
+    qt6-tools-dev qt6-tools-dev-tools qt6-wayland-dev qt6-5compat-dev
     libkf6config-dev libkf6coreaddons-dev libkf6crash-dev libkf6dbusaddons-dev
     libkf6globalaccel-dev libkf6i18n-dev libkf6idletime-dev libkf6kcmutils-dev
     libkf6notifications-dev libkf6package-dev libkf6service-dev libkf6svg-dev
@@ -59,7 +68,10 @@ else
   done
 fi
 
+# Always ensure packages that cmake REQUIRES early (even if build-dep ran).
 install_pkgs build-essential ccache cmake ninja-build pkg-config gettext \
-  dpkg-dev fakeroot git ca-certificates
+  dpkg-dev fakeroot git ca-certificates \
+  qt6-5compat-dev qt6-svg-dev qt6-base-dev qt6-declarative-dev qt6-wayland-dev \
+  extra-cmake-modules
 
 echo "Build dependencies ready."
