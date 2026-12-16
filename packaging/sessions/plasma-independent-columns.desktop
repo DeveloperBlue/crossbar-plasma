@@ -1,7 +1,0 @@
-[Desktop Entry]
-Exec=/opt/independent-columns/libexec/independent-columns-session
-TryExec=/opt/independent-columns/libexec/independent-columns-session
-DesktopNames=KDE
-Name=Plasma (Independent Columns)
-Comment=Plasma by KDE with Independent Columns virtual desktops
-X-KDE-PluginInfo-Version=0.1.0

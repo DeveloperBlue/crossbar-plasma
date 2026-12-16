@@ -1,4 +1,4 @@
-# Releasing Independent Columns
+# Releasing KWin CrossBar
 
 Notes on how to ship this fork (KWin + Virtual Desktops KCM) and the
 companion pager plasmoid. Not a full runbook yet — decisions and gaps.
@@ -7,8 +7,8 @@ companion pager plasmoid. Not a full runbook yet — decisions and gaps.
 
 | Artifact | Repo / tree | Role |
 |---|---|---|
-| Custom KWin (`libkwin`, `kwin_wayland`, KCM) | this tree (`independent-columns`) | Compositor + settings UI |
-| Independent Columns Pager | `independent-columns-pager` | Panel widget |
+| Custom KWin (`libkwin`, `kwin_wayland`, KCM) | this tree (`crossbar`) | Compositor + settings UI |
+| CrossBar Pager | `crossbar-pager` | Panel widget |
 
 The **patch** is small (virtual desktops + D-Bus + KCM). The **runtime**
 surface is large: layout state lives in `libkwin`, so users must run our
@@ -39,10 +39,10 @@ upstream dep freeze for every distro.
 
 ## Recommended shipping model (implemented)
 
-**Parallel prefix package** under `/opt/independent-columns` — stock
-`kwin-wayland` stays installed. Users run `independent-columns-enable` or
-pick **Plasma (Independent Columns)** at login. Rollback:
-`independent-columns-disable`.
+**Parallel prefix package** under `/opt/crossbar` — stock
+`kwin-wayland` stays installed. Users run `crossbar-enable` or
+pick **Plasma (CrossBar)** at login. Rollback:
+`crossbar-disable`.
 
 | Piece | Location |
 |---|---|
@@ -69,7 +69,7 @@ Do **not** ship one binary for all distros. Link against that distro’s Qt/KF/P
 
 ```text
 Plasma 6.7.x
-  └─ ubuntu:26.10  + kwin v6.7.5  → .deb (GitHub Release on tag ic-*)
+  └─ ubuntu:26.10  + kwin v6.7.5  → .deb (GitHub Release on tag cb-*)
 ```
 
 **Stubs / docs only**
@@ -80,32 +80,32 @@ Plasma 6.7.x
   └─ invent-kde-ci       → optional signal, not a ship channel
 ```
 
-Tag format: `ic-0.1.0` (see `packaging/VERSION`). Each job: install distro
-build-deps → cmake/ninja with prefix `/opt/independent-columns` →
+Tag format: `cb-0.1.0` (see `packaging/VERSION`). Each job: install distro
+build-deps → cmake/ninja with prefix `/opt/crossbar` →
 `build-deb.sh` → upload.
 
 ## TODO: maintainer update pipeline
 
-Goal: when upstream / distro KWin moves, Independent Columns follows without
+Goal: when upstream / distro KWin moves, KWin CrossBar follows without
 a manual fire drill.
 
 Planned loop (not built yet):
 
 1. **Track** — watch invent `plasma/kwin` tags (and/or Ubuntu `kwin`
    package versions for the matrix cells we ship).
-2. **Rebase** — automatically rebase `independent-columns` onto the new
+2. **Rebase** — automatically rebase `crossbar` onto the new
    upstream tag/commit.
 3. **Conflicts** — agentically resolve rebase conflicts; human only if the
    agent cannot.
 4. **Build** — CI compiles (+ packages `.deb`) on the rebased branch.
 5. **Verify / test** — smoke the column layout before publish (see below).
-6. **Publish** — tag `ic-*` / upload Release (or rebuild PPA/COPR) only on green.
+6. **Publish** — tag `cb-*` / upload Release (or rebuild PPA/COPR) only on green.
 
 Until this exists, updates are manual: rebase → fix → build → smoke → tag.
 
 ### TODO: verify step (layout smoke)
 
-Intent: after a rebase build, prove Independent Columns still behaves — not
+Intent: after a rebase build, prove KWin CrossBar still behaves — not
 only that it links.
 
 **Scenario (manual or agent-driven UI):**
@@ -127,19 +127,19 @@ nightly job first; gate **publish** on at least D-Bus + one visual pass.
 
 | Channel | What users see | Auto with stock `apt upgrade`? |
 |---|---|---|
-| **GitHub Releases** (current) | New `ic-*` assets; Watch → Releases on the fork | **No** — they re-download / reinstall the `.deb` |
-| **Launchpad PPA / COPR** (TODO) | `independent-columns-kwin` appears in normal upgrade | **Yes**, if they added the repo — but only after *we* publish a new build |
+| **GitHub Releases** (current) | New `cb-*` assets; Watch → Releases on the fork | **No** — they re-download / reinstall the `.deb` |
+| **Launchpad PPA / COPR** (TODO) | `crossbar-kwin` appears in normal upgrade | **Yes**, if they added the repo — but only after *we* publish a new build |
 | **Replace-stock package** (not chosen) | Our package *is* `kwin-wayland` | Apt upgrades “kwin” into our build when we publish |
 
 **Important:** Ubuntu updating archive `kwin-wayland` does **not** rebuild
-or replace `/opt/independent-columns`. Apt has no hook that means “stock
+or replace `/opt/crossbar`. Apt has no hook that means “stock
 KWin moved → compile this fork.” The closest real patterns are:
 
 1. **Ship through a PPA** and rebuild/publish when Plasma/KWin in that
    series moves (optionally tight `Depends: kwin-wayland (= …)` /
    `Breaks` so apt won’t leave a skew that we don’t support).
 2. **Document** that after a Plasma point release they should install the
-   matching `ic-*` build (GitHub Releases flow).
+   matching `cb-*` build (GitHub Releases flow).
 3. **Notify** (optional): release atom / Watch releases / Discover if we
    ever ship a Plasma notifier — still not triggered by archive kwin.
 
@@ -284,8 +284,8 @@ session file, not a new desktop.
 
 ## Pager
 
-Ship `com.mike.independentcolumns.pager` via `kpackagetool6` or a distro
-plasmoid package. Weak/Recommended dependency on the KWin package.
+Ship `com.crossbar.pager` via `kpackagetool6` or a distro plasmoid
+package. Weak/Recommended dependency on the `crossbar-kwin` package.
 
 ## Non-goals (for now)
 

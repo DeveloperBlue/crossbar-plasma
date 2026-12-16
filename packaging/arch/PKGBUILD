@@ -1,45 +1,41 @@
-# Maintainer: Independent Columns packagers
-# Parallel install under /opt/independent-columns (does not Conflict with kwin).
-pkgname=independent-columns-kwin
+# Maintainer: CrossBar packagers
+# Parallel install under /opt/crossbar (does not Conflict with kwin).
+pkgname=crossbar-kwin
 pkgver=0.1.0
 _kwinver=6.7.5
 pkgrel=1
-pkgdesc="KWin fork with independent-column virtual desktops"
+pkgdesc="KWin CrossBar — cross-bar style virtual desktops"
 arch=('x86_64')
-url='https://github.com/OWNER/independent-columns'
+url='https://github.com/OWNER/kwin-crossbar'
 license=('GPL-2.0-or-later')
 depends=("kwin>=${_kwinver}" 'plasma-workspace')
 makedepends=(
   'cmake' 'extra-cmake-modules' 'ninja' 'git'
   'qt6-base' 'qt6-declarative' 'qt6-tools' 'qt6-wayland'
-  # Plus the same KF6/Plasma devel set your kwin package was built with.
 )
-source=("git+${url}.git#branch=independent-columns")
+source=("git+${url}.git#branch=crossbar")
 sha256sums=('SKIP')
 
 build() {
-  cd "${srcdir}/independent-columns"
-  PREFIX=/opt/independent-columns BUILD_DIR="${srcdir}/build" \
+  cd "${srcdir}/kwin-crossbar"
+  PREFIX=/opt/crossbar BUILD_DIR="${srcdir}/build" \
     packaging/scripts/build.sh
 }
 
 package() {
-  cd "${srcdir}/independent-columns"
+  cd "${srcdir}/kwin-crossbar"
   DESTDIR="${pkgdir}" cmake --install "${srcdir}/build"
-  install -Dm755 packaging/bin/independent-columns-enable \
-    "${pkgdir}/opt/independent-columns/bin/independent-columns-enable"
-  install -Dm755 packaging/bin/independent-columns-disable \
-    "${pkgdir}/opt/independent-columns/bin/independent-columns-disable"
-  install -Dm755 packaging/bin/independent-columns-status \
-    "${pkgdir}/opt/independent-columns/bin/independent-columns-status"
-  install -Dm755 packaging/bin/independent-columns-session \
-    "${pkgdir}/opt/independent-columns/libexec/independent-columns-session"
-  install -Dm644 packaging/sessions/plasma-independent-columns.desktop \
-    "${pkgdir}/usr/share/wayland-sessions/plasma-independent-columns.desktop"
-  ln -s /opt/independent-columns/bin/independent-columns-enable \
-    "${pkgdir}/usr/bin/independent-columns-enable"
-  ln -s /opt/independent-columns/bin/independent-columns-disable \
-    "${pkgdir}/usr/bin/independent-columns-disable"
-  ln -s /opt/independent-columns/bin/independent-columns-status \
-    "${pkgdir}/usr/bin/independent-columns-status"
+  install -Dm755 packaging/bin/crossbar-enable \
+    "${pkgdir}/opt/crossbar/bin/crossbar-enable"
+  install -Dm755 packaging/bin/crossbar-disable \
+    "${pkgdir}/opt/crossbar/bin/crossbar-disable"
+  install -Dm755 packaging/bin/crossbar-status \
+    "${pkgdir}/opt/crossbar/bin/crossbar-status"
+  install -Dm755 packaging/bin/crossbar-session \
+    "${pkgdir}/opt/crossbar/libexec/crossbar-session"
+  install -Dm644 packaging/sessions/plasma-crossbar.desktop \
+    "${pkgdir}/usr/share/wayland-sessions/plasma-crossbar.desktop"
+  ln -s /opt/crossbar/bin/crossbar-enable "${pkgdir}/usr/bin/crossbar-enable"
+  ln -s /opt/crossbar/bin/crossbar-disable "${pkgdir}/usr/bin/crossbar-disable"
+  ln -s /opt/crossbar/bin/crossbar-status "${pkgdir}/usr/bin/crossbar-status"
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install Ubuntu/Kubuntu build dependencies for Independent Columns (KWin fork).
+# Install Ubuntu/Kubuntu build dependencies for KWin CrossBar.
 # Tuned for Ubuntu 26.10 / Plasma 6.7.x. Re-run after distro upgrades.
 set -euo pipefail
 

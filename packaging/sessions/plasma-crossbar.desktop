@@ -1,0 +1,7 @@
+[Desktop Entry]
+Exec=/opt/crossbar/libexec/crossbar-session
+TryExec=/opt/crossbar/libexec/crossbar-session
+DesktopNames=KDE
+Name=Plasma (CrossBar)
+Comment=Plasma by KDE with CrossBar virtual desktops
+X-KDE-PluginInfo-Version=0.1.0

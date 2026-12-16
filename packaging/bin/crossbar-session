@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# SDDM / GDM session entry: enable CrossBar for this user, then start Plasma.
+set -euo pipefail
+
+PREFIX="${CROSSBAR_PREFIX:-/opt/crossbar}"
+export CROSSBAR_PREFIX="$PREFIX"
+
+if [[ -x "$PREFIX/bin/crossbar-enable" ]]; then
+  "$PREFIX/bin/crossbar-enable"
+elif [[ -x /usr/bin/crossbar-enable ]]; then
+  /usr/bin/crossbar-enable
+else
+  echo "crossbar-enable not found" >&2
+  exit 1
+fi
+
+if [[ -x /usr/lib/x86_64-linux-gnu/libexec/plasma-dbus-run-session-if-needed ]]; then
+  exec /usr/lib/x86_64-linux-gnu/libexec/plasma-dbus-run-session-if-needed /usr/bin/startplasma-wayland
+fi
+exec /usr/bin/startplasma-wayland

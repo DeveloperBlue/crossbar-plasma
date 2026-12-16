@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [independent-columns, main, master]
+    branches: [crossbar, main, master]
   pull_request:
-    branches: [independent-columns, main, master]
+    branches: [crossbar, main, master]
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -12,7 +12,7 @@ concurrency:
 
 env:
   CCACHE_DIR: ${{ github.workspace }}/.ccache
-  PREFIX: /opt/independent-columns
+  PREFIX: /opt/crossbar
   BUILD_DIR: ${{ github.workspace }}/build-ic
 
 jobs:

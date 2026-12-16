@@ -1,20 +1,20 @@
-# Independent Columns
+# KWin CrossBar
 
-Plasma virtual desktops where **each column has its own height and home
-desktop** — a KWin fork plus Virtual Desktops KCM, with an optional pager
-plasmoid.
+Cross-bar style virtual desktops. Columns move independently.
+
+A KWin fork plus Virtual Desktops KCM (settings panel), with an optional
+**CrossBar Pager** plasmoid.
 
 This is not a stock KWin drop-in effect. You run a **parallel compositor**
-under `/opt/independent-columns`; distro `kwin-wayland` stays installed for
-easy rollback.
+under `/opt/crossbar`; distro `kwin-wayland` stays installed for easy
+rollback.
 
 ## Requirements
 
 - **KDE Plasma 6.7+** on **Wayland** (X11 is unsupported for this fork).
 - Distro packages that match the build — start with **Ubuntu / Kubuntu 26.10**
   (Plasma/KWin **6.7.5**, Qt **6.11**).
-- Stock `kwin-wayland` remains installed; Independent Columns does not
-  `Conflicts:` it.
+- Stock `kwin-wayland` remains installed; CrossBar does not `Conflicts:` it.
 
 ## Choose a method
 
@@ -25,18 +25,18 @@ session).
 ### Ubuntu / Kubuntu — apt (recommended)
 
 Add the PPA once, then install like any other package. Later
-`sudo apt update && sudo apt upgrade` picks up new Independent Columns
-builds when we publish them.
+`sudo apt update && sudo apt upgrade` picks up new CrossBar builds when we
+publish them.
 
 Commands are **illustrative** until the Launchpad PPA exists (replace the
 PPA name with the real one):
 
 ```bash
-sudo add-apt-repository ppa:EXAMPLE/independent-columns
+sudo add-apt-repository ppa:EXAMPLE/crossbar
 sudo apt update
-sudo apt install independent-columns-kwin
-independent-columns-enable
-# log out and back in — or pick "Plasma (Independent Columns)" at login
+sudo apt install crossbar-kwin
+crossbar-enable
+# log out and back in — or pick "Plasma (CrossBar)" at login
 ```
 
 Apt does **not** shop around for “the best distro.” You are already on
@@ -51,15 +51,14 @@ then the distro’s upgrade tool.
 
 ### Ubuntu / Kubuntu — GitHub `.deb` (no auto-update)
 
-Prebuilt `.deb`s are attached to GitHub Releases (`ic-*` tags). Fine for
+Prebuilt `.deb`s are attached to GitHub Releases (`cb-*` tags). Fine for
 trying a build or if you will not add a PPA — but **`apt upgrade` will not
-refresh Independent Columns**; you re-download when you want a newer
-release.
+refresh CrossBar**; you re-download when you want a newer release.
 
 ```bash
 # Download the .deb built for your Ubuntu release (e.g. 26.10), then:
-sudo apt install ./independent-columns-kwin_*.deb
-independent-columns-enable
+sudo apt install ./crossbar-kwin_*.deb
+crossbar-enable
 ```
 
 ### Arch Linux (AUR-style PKGBUILD)
@@ -75,34 +74,34 @@ Not packaged yet. Use **Build from source**, or a future COPR/OBS. See
 ### Build from source (any Plasma 6.7+ distro)
 
 ```bash
-# Clone your fork of this branch (independent-columns), then:
+# Clone your fork (branch: crossbar), then:
 sudo packaging/scripts/install-build-deps-ubuntu.sh   # Ubuntu/Kubuntu
 
-PREFIX=/opt/independent-columns packaging/scripts/build.sh
+PREFIX=/opt/crossbar packaging/scripts/build.sh
 sudo cmake --install build-ic
-sudo mkdir -p /opt/independent-columns/libexec /opt/independent-columns/bin
-sudo install -m 0755 packaging/bin/independent-columns-enable \
-  packaging/bin/independent-columns-disable \
-  packaging/bin/independent-columns-status \
-  /opt/independent-columns/bin/
-sudo install -m 0755 packaging/bin/independent-columns-session \
-  /opt/independent-columns/libexec/
-sudo ln -sfn /opt/independent-columns/bin/independent-columns-{enable,disable,status} /usr/bin/
-sudo install -m 0644 packaging/sessions/plasma-independent-columns.desktop \
+sudo mkdir -p /opt/crossbar/libexec /opt/crossbar/bin
+sudo install -m 0755 packaging/bin/crossbar-enable \
+  packaging/bin/crossbar-disable \
+  packaging/bin/crossbar-status \
+  /opt/crossbar/bin/
+sudo install -m 0755 packaging/bin/crossbar-session \
+  /opt/crossbar/libexec/
+sudo ln -sfn /opt/crossbar/bin/crossbar-{enable,disable,status} /usr/bin/
+sudo install -m 0644 packaging/sessions/plasma-crossbar.desktop \
   /usr/share/wayland-sessions/
 
-independent-columns-enable
+crossbar-enable
 ```
 
 For day-to-day hacking you can point the enable drop-in at a **build tree**
-instead of `/opt` (set `INDEPENDENT_COLUMNS_PREFIX` to your `build/bin`
-parent layout, or write a PATH-only systemd drop-in as in development).
+instead of `/opt` (set `CROSSBAR_PREFIX`, or write a PATH-only systemd
+drop-in as in development).
 
 ### Dev overlay (no package)
 
 ```bash
 mkdir -p ~/.config/systemd/user/plasma-kwin_wayland.service.d
-cat > ~/.config/systemd/user/plasma-kwin_wayland.service.d/independent-columns.conf <<EOF
+cat > ~/.config/systemd/user/plasma-kwin_wayland.service.d/crossbar.conf <<EOF
 [Service]
 Environment=PATH=$PWD/build-ic/bin:/usr/bin:/bin
 EOF
@@ -117,14 +116,14 @@ daily driving.
 Every method needs this once (session entry does it for you):
 
 ```bash
-independent-columns-enable
+crossbar-enable
 # log out and back in
 ```
 
 Check:
 
 ```bash
-independent-columns-status
+crossbar-status
 ```
 
 You want `columnRows` present on the VirtualDesktopManager D-Bus interface.
@@ -132,7 +131,7 @@ You want `columnRows` present on the VirtualDesktopManager D-Bus interface.
 ### Rollback
 
 ```bash
-independent-columns-disable
+crossbar-disable
 # log out and back in  → stock KWin
 ```
 
@@ -150,27 +149,26 @@ Stock archive `kwin-wayland` upgrading still does not rebuild our fork; the
 PPA path only helps once **we** upload a matching build for your Ubuntu
 series. Details: [`RELEASES.md`](RELEASES.md).
 
-## Pager plasmoid
+## CrossBar Pager
 
 Stock Plasma Pager does not understand irregular columns. Sibling repo
-**independent-columns-pager** (CI checks out
-`$GITHUB_REPOSITORY_OWNER/independent-columns-pager` when present):
+**crossbar-pager** (CI checks out `$GITHUB_REPOSITORY_OWNER/crossbar-pager`
+when present):
 
 ```bash
-cd /path/to/independent-columns-pager && ./install.sh
+cd /path/to/crossbar-pager && ./install.sh
 ```
 
-Panel → Add Widgets → **Independent Columns Pager**. Remove the stock Pager
-if you do not want both.
+Panel → Add Widgets → **CrossBar Pager**. Remove the stock Pager if you do
+not want both.
 
-Release `.deb`s include the plasmoid when the pager repo is available to CI
-(`OWNER/independent-columns-pager`).
+Release `.deb`s include the plasmoid when the pager repo is available to CI.
 
 ## First run
 
 1. **System Settings → Workspace → Virtual Desktops** — use the column
    strip builder (add/remove columns, add desktops above/below, set home).
-2. Put the **Independent Columns Pager** on a panel.
+2. Put the **CrossBar Pager** on a panel.
 3. Navigate: horizontal motion changes column; vertical motion changes
    desktop **within** that column.
 
@@ -179,13 +177,13 @@ Release `.deb`s include the plasmoid when the pager repo is available to CI
 | Workflow | Trigger | What it does |
 |---|---|---|
 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | push / PR | Build on `ubuntu:26.10` |
-| [`.github/workflows/release-ubuntu.yml`](.github/workflows/release-ubuntu.yml) | tag `ic-*` or manual | Build `.deb`, attach to GitHub Release |
+| [`.github/workflows/release-ubuntu.yml`](.github/workflows/release-ubuntu.yml) | tag `cb-*` or manual | Build `.deb`, attach to GitHub Release |
 
 Tag a release:
 
 ```bash
-git tag ic-0.1.0
-git push origin ic-0.1.0
+git tag cb-0.1.0
+git push origin cb-0.1.0
 ```
 
 Bump [`packaging/VERSION`](packaging/VERSION) when you cut a release.
@@ -198,7 +196,7 @@ target matrix: [`RELEASES.md`](RELEASES.md).
 
 | | |
 |---|---|
-| **Is** | KWin fork + KCM; parallel install under `/opt` |
+| **Is** | KWin fork + KCM; parallel install under `/opt/crossbar` |
 | **Is not** | A KWin script/effect you enable in Desktop Effects |
 | **Is not** | One AppImage for every distro (wrong ABI layer) |
 | **Upstream** | [docs/UPSTREAM.md](docs/UPSTREAM.md) · invent.kde.org/plasma/kwin |

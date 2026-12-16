@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Configure and build Independent Columns (KWin) for a prefix install.
+# Configure and build KWin CrossBar for a prefix install.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-PREFIX="${PREFIX:-/opt/independent-columns}"
+PREFIX="${PREFIX:-/opt/crossbar}"
 BUILD_DIR="${BUILD_DIR:-$ROOT/build-ic}"
 BUILD_TYPE="${BUILD_TYPE:-RelWithDebInfo}"
 JOBS="${JOBS:-$(nproc)}"
@@ -11,7 +11,6 @@ JOBS="${JOBS:-$(nproc)}"
 mkdir -p "$BUILD_DIR"
 cd "$BUILD_DIR"
 
-# RPATH so kwin_wayland finds libkwin in the prefix without polluting the system.
 # shellcheck disable=SC2086
 cmake "$ROOT" \
   -G Ninja \

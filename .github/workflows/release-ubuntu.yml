@@ -3,7 +3,7 @@ name: Release (Ubuntu 26.10)
 on:
   push:
     tags:
-      - 'ic-*'
+      - 'cb-*'
   workflow_dispatch:
     inputs:
       create_github_release:
@@ -16,7 +16,7 @@ permissions:
 
 env:
   CCACHE_DIR: ${{ github.workspace }}/.ccache
-  PREFIX: /opt/independent-columns
+  PREFIX: /opt/crossbar
   BUILD_DIR: ${{ github.workspace }}/build-ic
   OUT_DIR: ${{ github.workspace }}/dist
 
@@ -47,8 +47,8 @@ jobs:
         continue-on-error: true
         uses: actions/checkout@v4
         with:
-          repository: ${{ github.repository_owner }}/independent-columns-pager
-          path: independent-columns-pager
+          repository: ${{ github.repository_owner }}/crossbar-pager
+          path: crossbar-pager
           fetch-depth: 1
 
       - name: Install build dependencies
@@ -73,8 +73,8 @@ jobs:
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
-          if [[ -d independent-columns-pager/package ]]; then
-            export PAGER_PACKAGE_DIR="$GITHUB_WORKSPACE/independent-columns-pager/package"
+          if [[ -d crossbar-pager/package ]]; then
+            export PAGER_PACKAGE_DIR="$GITHUB_WORKSPACE/crossbar-pager/package"
             echo "Including pager from $PAGER_PACKAGE_DIR"
           fi
           packaging/scripts/build-deb.sh
@@ -83,7 +83,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: independent-columns-kwin-ubuntu-2610
+          name: crossbar-kwin-ubuntu-2610
           path: dist/*.deb
           if-no-files-found: error
 
@@ -98,14 +98,14 @@ jobs:
             Install:
 
             ```bash
-            sudo apt install ./independent-columns-kwin_*.deb
-            independent-columns-enable
+            sudo apt install ./crossbar-kwin_*.deb
+            crossbar-enable
             # then log out and back in
             ```
 
-            Or pick **Plasma (Independent Columns)** at the login screen.
+            Or pick **Plasma (CrossBar)** at the login screen.
 
-            Rollback: `independent-columns-disable` and log out.
+            Rollback: `crossbar-disable` and log out.
 
             See the README for source builds, Arch PKGBUILD, and the pager plasmoid.
           files: dist/*.deb
