@@ -74,4 +74,12 @@ install_pkgs build-essential ccache cmake ninja-build pkg-config gettext \
   qt6-5compat-dev qt6-svg-dev qt6-base-dev qt6-declarative-dev qt6-wayland-dev \
   extra-cmake-modules
 
+# Layer A / BUILD_TESTING: dbus-run-session; libei is separate from libeis (build-dep).
+# libeis-dev for KWIN_BUILD_EIS; libei-dev for input-capture autotest when EIS is on.
+for pkg in dbus libeis-dev libei-dev; do
+  if apt-cache show "$pkg" >/dev/null 2>&1; then
+    apt-get install -y --no-install-recommends "$pkg" || true
+  fi
+done
+
 echo "Build dependencies ready."

@@ -34,7 +34,7 @@ col0   col1   col2   col3
 | E    | magenta |
 | F    | yellow  |
 
-## Layer A — C++ autotests (CI after build)
+## Layer A: C++ autotests (CI after build)
 
 - Binary: [`autotests/integration/crossbar_column_layout_test.cpp`](../autotests/integration/crossbar_column_layout_test.cpp)
   (`testCrossbarColumnLayout`)
@@ -53,7 +53,7 @@ cmake --build build-ic --target testCrossbarColumnLayout -j$(nproc)
 dbus-run-session -- build-ic/bin/testCrossbarColumnLayout
 ```
 
-## Layer B — D-Bus smoke (live session / agent, before publish)
+## Layer B: D-Bus smoke (live session / agent, before publish)
 
 - Script: [`packaging/scripts/smoke-crossbar-dbus.sh`](../packaging/scripts/smoke-crossbar-dbus.sh)
 - On running CrossBar: `setColumnLayout` 1-2-2-1 → read back → switch walk
@@ -63,7 +63,7 @@ dbus-run-session -- build-ic/bin/testCrossbarColumnLayout
 packaging/scripts/smoke-crossbar-dbus.sh
 ```
 
-## Layer C — Visual gate (human or agent, before `cb-*`)
+## Layer C: Visual gate (human or agent, before `cb-*`)
 
 Checklist script (prints steps):
 

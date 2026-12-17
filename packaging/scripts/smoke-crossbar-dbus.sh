@@ -12,7 +12,11 @@ OBJ="/VirtualDesktopManager"
 IFACE="org.kde.KWin.VirtualDesktopManager"
 
 if ! command -v dbus-send >/dev/null 2>&1; then
-  echo "dbus-send is required" >&2
+  echo "dbus-send is required (package: dbus)" >&2
+  exit 1
+fi
+if [[ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]] && [[ ! -S "/run/user/$(id -u)/bus" ]]; then
+  echo "No session D-Bus (DBUS_SESSION_BUS_ADDRESS unset). Run inside a graphical CrossBar session." >&2
   exit 1
 fi
 
@@ -49,7 +53,7 @@ extract_uint_list() {
 echo "== CrossBar D-Bus smoke (fixture 1-2-2-1) =="
 
 if ! prop_get count >/dev/null 2>&1; then
-  echo "org.kde.KWin VirtualDesktopManager not reachable — start a CrossBar session first." >&2
+  echo "org.kde.KWin VirtualDesktopManager not reachable; start a CrossBar session first." >&2
   exit 1
 fi
 
@@ -112,7 +116,7 @@ fi
 
 if [[ "${KEEP_LAYOUT:-0}" == "1" ]]; then
   trap - EXIT
-  echo "KEEP_LAYOUT=1 — leaving 1-2-2-1 applied"
+  echo "KEEP_LAYOUT=1: leaving 1-2-2-1 applied"
 fi
 
 echo "D-Bus smoke OK"

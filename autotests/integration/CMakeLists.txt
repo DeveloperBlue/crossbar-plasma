@@ -208,8 +208,14 @@ if (KWIN_BUILD_ACTIVITIES)
 endif()
 
 if (KWIN_BUILD_EIS)
-    pkg_check_modules(PKG_libei REQUIRED IMPORTED_TARGET libei-1.0)
-    integrationTest(NAME testInputCapture SRCS input_capture_test.cpp  LIBS PkgConfig::PKG_libei PROPERTIES RUN_SERIAL TRUE)
+    # libeis (server) enables EIS in kwin; this test also needs libei (client).
+    # Do not REQUIRED-fail configure when only libeis-dev is installed (common with build-dep).
+    pkg_check_modules(PKG_libei IMPORTED_TARGET libei-1.0)
+    if (TARGET PkgConfig::PKG_libei)
+        integrationTest(NAME testInputCapture SRCS input_capture_test.cpp LIBS PkgConfig::PKG_libei PROPERTIES RUN_SERIAL TRUE)
+    else()
+        message(STATUS "Skipping testInputCapture: libei-1.0 not found (install libei-dev to enable)")
+    endif()
 endif()
 
 

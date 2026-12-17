@@ -1,4 +1,4 @@
-# Packaging — KWin CrossBar
+# Packaging: KWin CrossBar
 
 Builds a **parallel** compositor under `/opt/crossbar`. Stock `kwin-wayland`
 stays on the system.

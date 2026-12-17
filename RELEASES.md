@@ -129,7 +129,7 @@ col0    col1    col2    col3
   window) so switch tests can assert the right desktop by color, not only
   by D-Bus id.
 
-**Layer A — C++ autotests (CI)**
+**Layer A: C++ autotests (CI)**
 
 [`autotests/integration/crossbar_column_layout_test.cpp`](autotests/integration/crossbar_column_layout_test.cpp)
 (`testCrossbarColumnLayout`): apply `1-2-2-1` + homes; assert
@@ -137,13 +137,13 @@ col0    col1    col2    col3
 `BUILD_TESTING=ON`, builds **only** that binary, runs it — no pager, no
 full Plasma session.
 
-**Layer B — D-Bus smoke script (live / agent)**
+**Layer B: D-Bus smoke script (live / agent)**
 
 [`packaging/scripts/smoke-crossbar-dbus.sh`](packaging/scripts/smoke-crossbar-dbus.sh):
 on a live CrossBar session, `setColumnLayout` for `1-2-2-1` + homes, read
 back, switch walk, restore afterward (`KEEP_LAYOUT=1` to keep).
 
-**Layer C — Visual publish gate (before `cb-*`)**
+**Layer C: Visual publish gate (before `cb-*`)**
 
 Checklist: [`packaging/scripts/verify-crossbar-visual.sh`](packaging/scripts/verify-crossbar-visual.sh).
 

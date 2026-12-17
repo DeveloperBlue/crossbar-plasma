@@ -76,11 +76,16 @@ jobs:
           fi
           echo "Smoke install OK"
 
-      - name: Layer A — CrossBar column layout autotest
+      - name: Layer A: CrossBar column layout autotest
         shell: bash
+        env:
+          LANG: C.UTF-8
+          LC_ALL: C.UTF-8
         run: |
           set -euo pipefail
+          command -v dbus-run-session >/dev/null
           # Reconfigure existing build tree with tests; build only this binary (+ deps).
           cmake "$GITHUB_WORKSPACE" -B "$BUILD_DIR" -DBUILD_TESTING=ON
           cmake --build "$BUILD_DIR" --target testCrossbarColumnLayout -j"$(nproc)"
+          test -x "$BUILD_DIR/bin/testCrossbarColumnLayout"
           dbus-run-session -- "$BUILD_DIR/bin/testCrossbarColumnLayout"
