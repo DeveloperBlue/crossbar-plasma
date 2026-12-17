@@ -131,26 +131,19 @@ col0    col1    col2    col3
 
 [`autotests/integration/crossbar_column_layout_test.cpp`](autotests/integration/crossbar_column_layout_test.cpp)
 (`testCrossbarColumnLayout`): apply `1-2-2-1` + homes; assert
-`columnRows` / navigation / colored windows / clear. CI reconfigures with
-`BUILD_TESTING=ON`, builds **only** that binary, runs it — no pager, no
-full Plasma session.
+`columnRows` / navigation / colored windows / clear.
 
-**Layer B: D-Bus smoke script (live / agent)**
+**Layer B: D-Bus path (CI)**
 
-[`packaging/scripts/smoke-crossbar-dbus.sh`](packaging/scripts/smoke-crossbar-dbus.sh):
-on a live CrossBar session, `setColumnLayout` for `1-2-2-1` + homes, read
-back, switch walk, restore afterward (`KEEP_LAYOUT=1` to keep).
+Same binary (`dbusFixtureLayoutAndSwitch`): fixture apply/readback and
+desktop switches over `org.kde.KWin.VirtualDesktopManager` on the session
+bus. Optional live-session script:
+[`packaging/scripts/smoke-crossbar-dbus.sh`](packaging/scripts/smoke-crossbar-dbus.sh).
 
-**Layer C: Visual publish gate (before `cb-*`)**
+**Layer C: Visual checklist (optional, not a `cb-*` gate)**
 
-Checklist: [`packaging/scripts/verify-crossbar-visual.sh`](packaging/scripts/verify-crossbar-visual.sh).
-
-1. Apply `1-2-2-1` in Virtual Desktops KCM; set the colored desktops.
-2. Walk columns/rows (keyboard); confirm color matches expected desktop.
-3. Especially: enter col1 → lower (home) color; enter col2 → upper (home)
-   color; up from col1 home → upper of col1; down from col2 home → lower
-   of col2.
-4. Screenshots optional for the agent log; pager not required.
+[`packaging/scripts/verify-crossbar-visual.sh`](packaging/scripts/verify-crossbar-visual.sh)
+for a human walk; not required when A+B are green.
 
 ### How users learn about updates (today vs later)
 

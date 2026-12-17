@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Layer B: D-Bus smoke for CrossBar column layout on a live session.
+# Optional live-session D-Bus smoke (Layer B also runs in CI via autotest).
 # Requires running CrossBar/KWin (org.kde.KWin on the session bus).
 #
 # Usage:

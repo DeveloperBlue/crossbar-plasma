@@ -76,7 +76,7 @@ jobs:
           fi
           echo "Smoke install OK"
 
-      - name: "Layer A: CrossBar column layout autotest"
+      - name: "Layers A+B: CrossBar column layout and D-Bus autotest"
         shell: bash
         env:
           LANG: C.UTF-8
