@@ -9,11 +9,11 @@
         "Category": "Windows and Tasks",
         "Description": "CrossBar pager: one-row virtual desktop strip; each column slides vertically to its remembered desktop",
         "Icon": "user-desktop",
-        "Id": "com.crossbar.pager",
+        "Id": "com.michaelrooplall.crossbar.pager",
         "License": "GPL-2.0-or-later",
         "Name": "CrossBar Pager",
         "Version": "0.6.2",
-        "Website": ""
+        "Website": "https://github.com/DeveloperBlue/kwin-crossbar"
     },
     "X-Plasma-API": "declarativeappletscript",
     "X-Plasma-API-Minimum-Version": "6.0",

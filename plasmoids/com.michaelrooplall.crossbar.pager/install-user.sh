@@ -3,9 +3,11 @@
 # Package installs place the same files under /opt/crossbar via build-deb.sh.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-DEST="${XDG_DATA_HOME:-$HOME/.local/share}/plasma/plasmoids/com.crossbar.pager"
-# Remove legacy id if present
+PLUGIN_ID="com.michaelrooplall.crossbar.pager"
+DEST="${XDG_DATA_HOME:-$HOME/.local/share}/plasma/plasmoids/${PLUGIN_ID}"
+# Remove legacy ids if present
 rm -rf "${XDG_DATA_HOME:-$HOME/.local/share}/plasma/plasmoids/com.mike.independentcolumns.pager"
+rm -rf "${XDG_DATA_HOME:-$HOME/.local/share}/plasma/plasmoids/com.crossbar.pager"
 rm -rf "$DEST"
 mkdir -p "$DEST"
 cp -a "$ROOT/contents" "$DEST/"

@@ -10,7 +10,7 @@ stays on the system.
 | `scripts/build-deb.sh` | install + `dpkg-deb` → `dist/*.deb` |
 | `scripts/smoke-crossbar-dbus.sh` | Layer B: live D-Bus fixture smoke |
 | `scripts/verify-crossbar-visual.sh` | Layer C: visual gate checklist |
-| `../plasmoids/com.crossbar.pager/` | Bundled CrossBar Pager (in `.deb`) |
+| `../plasmoids/com.michaelrooplall.crossbar.pager/` | Bundled CrossBar Pager (in `.deb`) |
 | `bin/crossbar-enable` | user systemd drop-in + Plasma env |
 | `bin/crossbar-disable` | remove drop-in / env |
 | `sessions/plasma-crossbar.desktop` | SDDM session entry |

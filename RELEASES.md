@@ -8,7 +8,7 @@ bundled pager plasmoid. Not a full runbook yet — decisions and gaps.
 | Artifact | Repo / tree | Role |
 |---|---|---|
 | Custom KWin (`libkwin`, `kwin_wayland`, KCM) | this tree (`crossbar`) | Compositor + settings UI |
-| CrossBar Pager | `plasmoids/com.crossbar.pager/` (same tree / `.deb`) | Panel widget |
+| CrossBar Pager | `plasmoids/com.michaelrooplall.crossbar.pager/` (same tree / `.deb`) | Panel widget |
 
 The **patch** is small (virtual desktops + D-Bus + KCM). The **runtime**
 surface is large: layout state lives in `libkwin`, so users must run our
@@ -315,9 +315,10 @@ session file, not a new desktop.
 
 ## Pager
 
-Bundled in this repo under `plasmoids/com.crossbar.pager/` and copied into
-the `.deb` under `/opt/crossbar` (symlinked into Plasma’s plasmoid path).
-Users add it to a panel if they want it; it is not auto-pinned.
+Bundled in this repo under `plasmoids/com.michaelrooplall.crossbar.pager/`
+(plugin Id `com.michaelrooplall.crossbar.pager`) and copied into the `.deb`
+under `/opt/crossbar` (symlinked into Plasma’s plasmoid path). Users add it
+to a panel if they want it; it is not auto-pinned.
 
 ## Non-goals (for now)
 

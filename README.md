@@ -152,15 +152,16 @@ series. Details: [`RELEASES.md`](RELEASES.md).
 ## CrossBar Pager
 
 Stock Plasma Pager does not understand irregular columns. The CrossBar
-Pager lives in-tree at [`plasmoids/com.crossbar.pager/`](plasmoids/com.crossbar.pager/)
-and is bundled in release `.deb`s.
+Pager lives in-tree at
+[`plasmoids/com.michaelrooplall.crossbar.pager/`](plasmoids/com.michaelrooplall.crossbar.pager/)
+(`Id`: `com.michaelrooplall.crossbar.pager`) and is bundled in release `.deb`s.
 
 **From a package install:** Add Widgets → **CrossBar Pager** (already on disk).
 
 **From a source / overlay build:**
 
 ```bash
-plasmoids/com.crossbar.pager/install-user.sh
+plasmoids/com.michaelrooplall.crossbar.pager/install-user.sh
 ```
 
 Panel → Add Widgets → **CrossBar Pager**. Remove the stock Pager if you do

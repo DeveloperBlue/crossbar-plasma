@@ -64,7 +64,7 @@ jobs:
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
-          test -f plasmoids/com.crossbar.pager/metadata.json
+          test -f plasmoids/com.michaelrooplall.crossbar.pager/metadata.json
           packaging/scripts/build-deb.sh
           ls -lah dist/
 

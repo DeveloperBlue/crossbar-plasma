@@ -43,17 +43,18 @@ install -m 0644 "$PKG_ROOT/sessions/plasma-crossbar.desktop" \
   "$STAGE/usr/share/wayland-sessions/"
 
 # Bundled plasmoid (in-tree). Override with PAGER_PACKAGE_DIR if needed.
-PAGER_PACKAGE_DIR="${PAGER_PACKAGE_DIR:-$ROOT/plasmoids/com.crossbar.pager}"
+PAGER_PLUGIN_ID="com.michaelrooplall.crossbar.pager"
+PAGER_PACKAGE_DIR="${PAGER_PACKAGE_DIR:-$ROOT/plasmoids/${PAGER_PLUGIN_ID}}"
 if [[ -d "$PAGER_PACKAGE_DIR" && -f "$PAGER_PACKAGE_DIR/metadata.json" ]]; then
-  PLASMOID_DEST="$STAGE$PREFIX/share/plasma/plasmoids/com.crossbar.pager"
+  PLASMOID_DEST="$STAGE$PREFIX/share/plasma/plasmoids/${PAGER_PLUGIN_ID}"
   mkdir -p "$PLASMOID_DEST"
   # Copy package files only (skip install helper scripts).
   cp -a "$PAGER_PACKAGE_DIR/contents" "$PLASMOID_DEST/"
   cp -a "$PAGER_PACKAGE_DIR/metadata.json" "$PLASMOID_DEST/"
   mkdir -p "$STAGE/usr/share/plasma/plasmoids"
-  ln -sfn "$PREFIX/share/plasma/plasmoids/com.crossbar.pager" \
-    "$STAGE/usr/share/plasma/plasmoids/com.crossbar.pager"
-  echo "Bundled CrossBar Pager from $PAGER_PACKAGE_DIR"
+  ln -sfn "$PREFIX/share/plasma/plasmoids/${PAGER_PLUGIN_ID}" \
+    "$STAGE/usr/share/plasma/plasmoids/${PAGER_PLUGIN_ID}"
+  echo "Bundled CrossBar Pager (${PAGER_PLUGIN_ID}) from $PAGER_PACKAGE_DIR"
 else
   echo "WARNING: CrossBar Pager not found at $PAGER_PACKAGE_DIR" >&2
 fi
