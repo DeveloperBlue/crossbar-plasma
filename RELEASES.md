@@ -103,25 +103,56 @@ Planned loop (not built yet):
 
 Until this exists, updates are manual: rebase → fix → build → smoke → tag.
 
-### TODO: verify step (layout smoke)
+### TODO: Hotkey for resetting the spine
 
-Intent: after a rebase build, prove KWin CrossBar still behaves — not
-only that it links.
+### TODO: feature verification (not the DESTDIR install smoke)
 
-**Scenario (manual or agent-driven UI):**
+Full write-up: [`docs/VERIFICATION_PLAN.md`](docs/VERIFICATION_PLAN.md).
 
-1. Apply an irregular layout such as column heights **1-1-2-2-1** (and homes).
-2. Open a distinct window on each desktop (label or color so shots are obvious).
-3. Walk columns / rows (keys or pager); capture screenshots at each step.
-4. Check: right desktop visible, windows where expected, pager/KCM strip
-   matches the layout (no collapsed rectangle, no wrong column height).
+Prove CrossBar **behavior** after rebase/build. CrossBar Pager is **out of
+scope for CI** (manual/optional later). Install-layout smoke in `ci.yml`
+stays separate.
 
-**CI-friendly companion checks** (same job or a follow-up): D-Bus
-`columnRows` / column layout getters match 1-1-2-2-1; optional pixel or
-perceptual diff against golden screenshots once we have a nested
-Wayland/Plasma harness. Full “real session + screenshots” in GitHub
-Actions is heavier than compile — fine as an agent-on-a-machine or
-nightly job first; gate **publish** on at least D-Bus + one visual pass.
+**Canonical fixture layout: `1-2-2-1`**
+
+```text
+col0    col1    col2    col3
+ [A]     [B]     [D]     [F]
+         [C]*    [E]
+```
+
+- Heights: `{1, 2, 2, 1}` (6 desktops total).
+- Homes: `{0, 1, 0, 0}` — col1 home is the **lower** desktop (one above);
+  col2 home is the **upper** desktop (one below). `*` = home in sketch
+  for col1; col2 home is the top cell.
+- Color each virtual desktop (unique wallpaper / solid color / labeled
+  window) so switch tests can assert the right desktop by color, not only
+  by D-Bus id.
+
+**Layer A — C++ autotests (CI)**
+
+[`autotests/integration/crossbar_column_layout_test.cpp`](autotests/integration/crossbar_column_layout_test.cpp)
+(`testCrossbarColumnLayout`): apply `1-2-2-1` + homes; assert
+`columnRows` / navigation / colored windows / clear. CI reconfigures with
+`BUILD_TESTING=ON`, builds **only** that binary, runs it — no pager, no
+full Plasma session.
+
+**Layer B — D-Bus smoke script (live / agent)**
+
+[`packaging/scripts/smoke-crossbar-dbus.sh`](packaging/scripts/smoke-crossbar-dbus.sh):
+on a live CrossBar session, `setColumnLayout` for `1-2-2-1` + homes, read
+back, switch walk, restore afterward (`KEEP_LAYOUT=1` to keep).
+
+**Layer C — Visual publish gate (before `cb-*`)**
+
+Checklist: [`packaging/scripts/verify-crossbar-visual.sh`](packaging/scripts/verify-crossbar-visual.sh).
+
+1. Apply `1-2-2-1` in Virtual Desktops KCM; set the colored desktops.
+2. Walk columns/rows (keyboard); confirm color matches expected desktop.
+3. Especially: enter col1 → lower (home) color; enter col2 → upper (home)
+   color; up from col1 home → upper of col1; down from col2 home → lower
+   of col2.
+4. Screenshots optional for the agent log; pager not required.
 
 ### How users learn about updates (today vs later)
 
