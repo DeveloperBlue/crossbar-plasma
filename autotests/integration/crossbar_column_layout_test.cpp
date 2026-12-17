@@ -138,35 +138,36 @@ void CrossbarColumnLayoutTest::navigationHomesAndColumns()
     VirtualDesktop *E = desktopAtIndex(4);
     VirtualDesktop *F = desktopAtIndex(5);
 
-    QVERIFY(vds->setCurrent(A));
+    // setCurrent returns false when already on that desktop (common after setColumnLayout).
+    vds->setCurrent(A);
     QCOMPARE(vds->currentDesktop(), A);
 
-    // Right → col1 home (C)
+    // Right -> col1 home (C)
     vds->moveTo(VirtualDesktopManager::Direction::Right, false);
     QCOMPARE(vds->currentDesktop(), C);
 
-    // Up within col1 → B
+    // Up within col1 -> B
     vds->moveTo(VirtualDesktopManager::Direction::Up, false);
     QCOMPARE(vds->currentDesktop(), B);
 
-    // Right: col2 still at home row → D
+    // Right: col2 still at home row -> D
     vds->moveTo(VirtualDesktopManager::Direction::Right, false);
     QCOMPARE(vds->currentDesktop(), D);
 
-    // Down in col2 → E
+    // Down in col2 -> E
     vds->moveTo(VirtualDesktopManager::Direction::Down, false);
     QCOMPARE(vds->currentDesktop(), E);
 
-    // Right → F
+    // Right -> F
     vds->moveTo(VirtualDesktopManager::Direction::Right, false);
     QCOMPARE(vds->currentDesktop(), F);
 
-    // From D, left prefers col1 remembered row (0 after visiting B) → B
+    // From D, left prefers col1 remembered row (0 after visiting B) -> B
     QVERIFY(vds->setCurrent(D));
     vds->moveTo(VirtualDesktopManager::Direction::Left, false);
     QCOMPARE(vds->currentDesktop(), B);
 
-    // From C, left → A
+    // From C, left -> A
     QVERIFY(vds->setCurrent(C));
     vds->moveTo(VirtualDesktopManager::Direction::Left, false);
     QCOMPARE(vds->currentDesktop(), A);
