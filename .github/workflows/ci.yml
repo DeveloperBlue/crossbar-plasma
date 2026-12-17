@@ -1,10 +1,13 @@
 name: CI
 
 on:
-  push:
-    branches: [crossbar, main, master]
+  # Expensive KWin build: not on every branch push.
+  workflow_dispatch:
   pull_request:
     branches: [crossbar, main, master]
+  push:
+    tags:
+      - 'cb-*'
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}

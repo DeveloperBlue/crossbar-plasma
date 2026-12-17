@@ -179,7 +179,7 @@ not want both.
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | push / PR | Build on `ubuntu:26.10` |
+| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | manual / PR / tag `cb-*` | Build + Layers A+B on `ubuntu:26.10` |
 | [`.github/workflows/release-ubuntu.yml`](.github/workflows/release-ubuntu.yml) | tag `cb-*` or manual | Build `.deb`, attach to GitHub Release |
 
 Tag a release:
