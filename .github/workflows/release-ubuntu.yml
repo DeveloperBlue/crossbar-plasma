@@ -42,15 +42,6 @@ jobs:
       - name: git safe.directory
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
-      - name: Checkout pager (optional)
-        id: pager
-        continue-on-error: true
-        uses: actions/checkout@v4
-        with:
-          repository: ${{ github.repository_owner }}/crossbar-pager
-          path: crossbar-pager
-          fetch-depth: 1
-
       - name: Install build dependencies
         run: |
           chmod +x packaging/scripts/*.sh
@@ -73,10 +64,7 @@ jobs:
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
-          if [[ -d crossbar-pager/package ]]; then
-            export PAGER_PACKAGE_DIR="$GITHUB_WORKSPACE/crossbar-pager/package"
-            echo "Including pager from $PAGER_PACKAGE_DIR"
-          fi
+          test -f plasmoids/com.crossbar.pager/metadata.json
           packaging/scripts/build-deb.sh
           ls -lah dist/
 
@@ -107,7 +95,8 @@ jobs:
 
             Rollback: `crossbar-disable` and log out.
 
-            See the README for source builds, Arch PKGBUILD, and the pager plasmoid.
+            Includes the CrossBar Pager plasmoid (add it to a panel if you want it).
+            See the README for source builds and Arch PKGBUILD.
           files: dist/*.deb
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

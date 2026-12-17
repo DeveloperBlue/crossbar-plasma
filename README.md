@@ -2,8 +2,8 @@
 
 Cross-bar style virtual desktops. Columns move independently.
 
-A KWin fork plus Virtual Desktops KCM (settings panel), with an optional
-**CrossBar Pager** plasmoid.
+A KWin fork plus Virtual Desktops KCM (settings panel), with the
+**CrossBar Pager** plasmoid bundled (add it to a panel if you want it).
 
 This is not a stock KWin drop-in effect. You run a **parallel compositor**
 under `/opt/crossbar`; distro `kwin-wayland` stays installed for easy
@@ -151,18 +151,20 @@ series. Details: [`RELEASES.md`](RELEASES.md).
 
 ## CrossBar Pager
 
-Stock Plasma Pager does not understand irregular columns. Sibling repo
-**crossbar-pager** (CI checks out `$GITHUB_REPOSITORY_OWNER/crossbar-pager`
-when present):
+Stock Plasma Pager does not understand irregular columns. The CrossBar
+Pager lives in-tree at [`plasmoids/com.crossbar.pager/`](plasmoids/com.crossbar.pager/)
+and is bundled in release `.deb`s.
+
+**From a package install:** Add Widgets → **CrossBar Pager** (already on disk).
+
+**From a source / overlay build:**
 
 ```bash
-cd /path/to/crossbar-pager && ./install.sh
+plasmoids/com.crossbar.pager/install-user.sh
 ```
 
 Panel → Add Widgets → **CrossBar Pager**. Remove the stock Pager if you do
 not want both.
-
-Release `.deb`s include the plasmoid when the pager repo is available to CI.
 
 ## First run
 

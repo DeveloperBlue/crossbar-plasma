@@ -1,14 +1,14 @@
 # Releasing KWin CrossBar
 
 Notes on how to ship this fork (KWin + Virtual Desktops KCM) and the
-companion pager plasmoid. Not a full runbook yet — decisions and gaps.
+bundled pager plasmoid. Not a full runbook yet — decisions and gaps.
 
 ## What we ship
 
 | Artifact | Repo / tree | Role |
 |---|---|---|
 | Custom KWin (`libkwin`, `kwin_wayland`, KCM) | this tree (`crossbar`) | Compositor + settings UI |
-| CrossBar Pager | `crossbar-pager` | Panel widget |
+| CrossBar Pager | `plasmoids/com.crossbar.pager/` (same tree / `.deb`) | Panel widget |
 
 The **patch** is small (virtual desktops + D-Bus + KCM). The **runtime**
 surface is large: layout state lives in `libkwin`, so users must run our
@@ -315,8 +315,9 @@ session file, not a new desktop.
 
 ## Pager
 
-Ship `com.crossbar.pager` via `kpackagetool6` or a distro plasmoid
-package. Weak/Recommended dependency on the `crossbar-kwin` package.
+Bundled in this repo under `plasmoids/com.crossbar.pager/` and copied into
+the `.deb` under `/opt/crossbar` (symlinked into Plasma’s plasmoid path).
+Users add it to a panel if they want it; it is not auto-pinned.
 
 ## Non-goals (for now)
 

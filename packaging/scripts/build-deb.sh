@@ -42,13 +42,20 @@ ln -sfn "$PREFIX/bin/crossbar-status" "$STAGE/usr/bin/crossbar-status"
 install -m 0644 "$PKG_ROOT/sessions/plasma-crossbar.desktop" \
   "$STAGE/usr/share/wayland-sessions/"
 
-if [[ -d "${PAGER_PACKAGE_DIR:-}" ]]; then
+# Bundled plasmoid (in-tree). Override with PAGER_PACKAGE_DIR if needed.
+PAGER_PACKAGE_DIR="${PAGER_PACKAGE_DIR:-$ROOT/plasmoids/com.crossbar.pager}"
+if [[ -d "$PAGER_PACKAGE_DIR" && -f "$PAGER_PACKAGE_DIR/metadata.json" ]]; then
   PLASMOID_DEST="$STAGE$PREFIX/share/plasma/plasmoids/com.crossbar.pager"
   mkdir -p "$PLASMOID_DEST"
-  cp -a "$PAGER_PACKAGE_DIR"/. "$PLASMOID_DEST/"
+  # Copy package files only (skip install helper scripts).
+  cp -a "$PAGER_PACKAGE_DIR/contents" "$PLASMOID_DEST/"
+  cp -a "$PAGER_PACKAGE_DIR/metadata.json" "$PLASMOID_DEST/"
   mkdir -p "$STAGE/usr/share/plasma/plasmoids"
   ln -sfn "$PREFIX/share/plasma/plasmoids/com.crossbar.pager" \
     "$STAGE/usr/share/plasma/plasmoids/com.crossbar.pager"
+  echo "Bundled CrossBar Pager from $PAGER_PACKAGE_DIR"
+else
+  echo "WARNING: CrossBar Pager not found at $PAGER_PACKAGE_DIR" >&2
 fi
 
 cat >"$STAGE/usr/share/doc/crossbar-kwin/README.Debian" <<EOF
