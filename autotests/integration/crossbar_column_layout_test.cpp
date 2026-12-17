@@ -19,7 +19,9 @@
 
 #include <KWayland/Client/surface.h>
 
+#include <QDBusArgument>
 #include <QDBusConnection>
+#include <QDBusInterface>
 #include <QDBusMessage>
 #include <QDBusReply>
 #include <QDBusVariant>
@@ -46,13 +48,6 @@ const QString kVdmDest{QStringLiteral("org.kde.KWin")};
 const QString kVdmPath{QStringLiteral("/VirtualDesktopManager")};
 const QString kVdmIface{QStringLiteral("org.kde.KWin.VirtualDesktopManager")};
 
-QDBusMessage vdmCall(const QString &member, const QList<QVariant> &args = {})
-{
-    QDBusMessage msg = QDBusMessage::createMethodCall(kVdmDest, kVdmPath, kVdmIface, member);
-    msg.setArguments(args);
-    return QDBusConnection::sessionBus().call(msg);
-}
-
 QVariant vdmGetProperty(const QString &name)
 {
     QDBusMessage msg = QDBusMessage::createMethodCall(kVdmDest, kVdmPath,
@@ -64,6 +59,15 @@ QVariant vdmGetProperty(const QString &name)
         return {};
     }
     return qvariant_cast<QDBusVariant>(reply.arguments().constFirst()).variant();
+}
+
+QList<uint> vdmGetUIntList(const QString &name)
+{
+    const QVariant value = vdmGetProperty(name);
+    if (value.canConvert<QList<uint>>()) {
+        return value.value<QList<uint>>();
+    }
+    return qdbus_cast<QList<uint>>(value);
 }
 
 bool vdmSetProperty(const QString &name, const QVariant &value)
@@ -252,17 +256,24 @@ void CrossbarColumnLayoutTest::clearColumnLayout()
 void CrossbarColumnLayoutTest::dbusFixtureLayoutAndSwitch()
 {
     // Same fixture as Layer A, but only through org.kde.KWin.VirtualDesktopManager on the session bus.
-    const QDBusMessage apply = vdmCall(QStringLiteral("setColumnLayout"),
-                                       {QVariant::fromValue(kHeights), QVariant::fromValue(kHomes)});
-    QCOMPARE(apply.type(), QDBusMessage::ReplyMessage);
+    QDBusInterface vdm(kVdmDest, kVdmPath, kVdmIface, QDBusConnection::sessionBus());
+    QVERIFY(vdm.isValid());
 
-    QCOMPARE(vdmGetProperty(QStringLiteral("columnHeights")).value<QList<uint>>(), kHeights);
-    QCOMPARE(vdmGetProperty(QStringLiteral("columnHomes")).value<QList<uint>>(), kHomes);
-    QCOMPARE(vdmGetProperty(QStringLiteral("count")).toUInt(), 6u);
-    QCOMPARE(vdmGetProperty(QStringLiteral("columnRows")).value<QList<uint>>(), (QList<uint>{1, 1, 1, 1}));
+    QDBusReply<void> apply = vdm.call(QStringLiteral("setColumnLayout"),
+                                      QVariant::fromValue(kHeights),
+                                      QVariant::fromValue(kHomes));
+    QVERIFY2(apply.isValid(), qPrintable(apply.error().message()));
 
     auto *vds = VirtualDesktopManager::self();
+    QCOMPARE(vds->columnHeights(), kHeights);
+    QCOMPARE(vds->columnHomes(), kHomes);
     QCOMPARE(vds->count(), 6u);
+
+    QCOMPARE(vdmGetUIntList(QStringLiteral("columnHeights")), kHeights);
+    QCOMPARE(vdmGetUIntList(QStringLiteral("columnHomes")), kHomes);
+    QCOMPARE(vdmGetProperty(QStringLiteral("count")).toUInt(), 6u);
+    QCOMPARE(vdmGetUIntList(QStringLiteral("columnRows")), (QList<uint>{1, 1, 1, 1}));
+
     const auto desks = vds->desktops();
     QCOMPARE(desks.size(), 6);
 
@@ -272,11 +283,12 @@ void CrossbarColumnLayoutTest::dbusFixtureLayoutAndSwitch()
         QCOMPARE(vds->currentDesktop(), desk);
     }
 
-    const QDBusMessage clear = vdmCall(QStringLiteral("setColumnLayout"),
-                                       {QVariant::fromValue(QList<uint>{}), QVariant::fromValue(QList<uint>{})});
-    QCOMPARE(clear.type(), QDBusMessage::ReplyMessage);
-    QVERIFY(vdmGetProperty(QStringLiteral("columnHeights")).value<QList<uint>>().isEmpty());
-    QVERIFY(vdmGetProperty(QStringLiteral("columnHomes")).value<QList<uint>>().isEmpty());
+    QDBusReply<void> clear = vdm.call(QStringLiteral("setColumnLayout"),
+                                      QVariant::fromValue(QList<uint>{}),
+                                      QVariant::fromValue(QList<uint>{}));
+    QVERIFY2(clear.isValid(), qPrintable(clear.error().message()));
+    QVERIFY(vdmGetUIntList(QStringLiteral("columnHeights")).isEmpty());
+    QVERIFY(vdmGetUIntList(QStringLiteral("columnHomes")).isEmpty());
 }
 
 WAYLANDTEST_MAIN(CrossbarColumnLayoutTest)
