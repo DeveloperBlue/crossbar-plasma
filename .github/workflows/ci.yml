@@ -84,6 +84,9 @@ jobs:
         run: |
           set -euo pipefail
           command -v dbus-run-session >/dev/null
+          # Wayland compositor tests need a private runtime dir (CI containers omit it).
+          export XDG_RUNTIME_DIR="$(mktemp -d /tmp/xdg-runtime-XXXXXX)"
+          chmod 700 "$XDG_RUNTIME_DIR"
           # Reconfigure existing build tree with tests; build only this binary (+ deps).
           cmake "$GITHUB_WORKSPACE" -B "$BUILD_DIR" -DBUILD_TESTING=ON
           cmake --build "$BUILD_DIR" --target testCrossbarColumnLayout -j"$(nproc)"
