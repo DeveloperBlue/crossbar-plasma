@@ -103,8 +103,6 @@ Planned loop (not built yet):
 
 Until this exists, updates are manual: rebase → fix → build → smoke → tag.
 
-### TODO: Hotkey for resetting the spine
-
 ### TODO: feature verification (not the DESTDIR install smoke)
 
 Full write-up: [`docs/VERIFICATION_PLAN.md`](docs/VERIFICATION_PLAN.md).
@@ -319,6 +317,15 @@ Bundled in this repo under `plasmoids/com.michaelrooplall.crossbar.pager/`
 (plugin Id `com.michaelrooplall.crossbar.pager`) and copied into the `.deb`
 under `/opt/crossbar` (symlinked into Plasma’s plasmoid path). Users add it
 to a panel if they want it; it is not auto-pinned.
+
+## Post-release (after first `cb-*`)
+
+- **Hotkey for resetting the spine** — KWin global shortcut that resets
+  `columnRows` to each column’s home (not pager settings). Optional pager
+  button can call the same action later.
+- Maintainer rebase / watch pipeline (see TODO above).
+- Launchpad PPA / COPR for `apt upgrade` updates.
+- Optional nested-Plasma screenshot CI.
 
 ## Non-goals (for now)
 
