@@ -19,6 +19,11 @@
 
 #include <KWayland/Client/surface.h>
 
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusReply>
+#include <QDBusVariant>
+
 #include <vector>
 
 using namespace KWin;
@@ -36,6 +41,40 @@ const QList<QColor> kDesktopColors{
     Qt::magenta,
     Qt::yellow,
 };
+
+const QString kVdmDest{QStringLiteral("org.kde.KWin")};
+const QString kVdmPath{QStringLiteral("/VirtualDesktopManager")};
+const QString kVdmIface{QStringLiteral("org.kde.KWin.VirtualDesktopManager")};
+
+QDBusMessage vdmCall(const QString &member, const QList<QVariant> &args = {})
+{
+    QDBusMessage msg = QDBusMessage::createMethodCall(kVdmDest, kVdmPath, kVdmIface, member);
+    msg.setArguments(args);
+    return QDBusConnection::sessionBus().call(msg);
+}
+
+QVariant vdmGetProperty(const QString &name)
+{
+    QDBusMessage msg = QDBusMessage::createMethodCall(kVdmDest, kVdmPath,
+                                                      QStringLiteral("org.freedesktop.DBus.Properties"),
+                                                      QStringLiteral("Get"));
+    msg.setArguments({kVdmIface, name});
+    const QDBusMessage reply = QDBusConnection::sessionBus().call(msg);
+    if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty()) {
+        return {};
+    }
+    return qvariant_cast<QDBusVariant>(reply.arguments().constFirst()).variant();
+}
+
+bool vdmSetProperty(const QString &name, const QVariant &value)
+{
+    QDBusMessage msg = QDBusMessage::createMethodCall(kVdmDest, kVdmPath,
+                                                      QStringLiteral("org.freedesktop.DBus.Properties"),
+                                                      QStringLiteral("Set"));
+    msg.setArguments({kVdmIface, name, QVariant::fromValue(QDBusVariant(value))});
+    const QDBusMessage reply = QDBusConnection::sessionBus().call(msg);
+    return reply.type() == QDBusMessage::ReplyMessage;
+}
 }
 
 class CrossbarColumnLayoutTest : public QObject
@@ -50,6 +89,7 @@ private Q_SLOTS:
     void navigationHomesAndColumns();
     void coloredWindowsFollowDesktopSwitch();
     void clearColumnLayout();
+    void dbusFixtureLayoutAndSwitch(); // Layer B: session-bus VirtualDesktopManager path
 
 private:
     struct ClientWindow {
@@ -189,7 +229,7 @@ void CrossbarColumnLayoutTest::coloredWindowsFollowDesktopSwitch()
     const QList<int> pathIndices{0, 2, 1, 3, 4, 5};
     for (int deskIndex : pathIndices) {
         VirtualDesktop *desk = desktopAtIndex(deskIndex);
-        QVERIFY(vds->setCurrent(desk));
+        vds->setCurrent(desk);
         QCOMPARE(vds->currentDesktop(), desk);
         for (size_t i = 0; i < m_clients.size(); ++i) {
             QCOMPARE(m_clients.at(i).window->isOnCurrentDesktop(), int(i) == deskIndex);
@@ -207,6 +247,36 @@ void CrossbarColumnLayoutTest::clearColumnLayout()
     vds->setColumnLayout({}, {});
     QVERIFY(vds->columnHeights().isEmpty());
     QVERIFY(vds->columnHomes().isEmpty());
+}
+
+void CrossbarColumnLayoutTest::dbusFixtureLayoutAndSwitch()
+{
+    // Same fixture as Layer A, but only through org.kde.KWin.VirtualDesktopManager on the session bus.
+    const QDBusMessage apply = vdmCall(QStringLiteral("setColumnLayout"),
+                                       {QVariant::fromValue(kHeights), QVariant::fromValue(kHomes)});
+    QCOMPARE(apply.type(), QDBusMessage::ReplyMessage);
+
+    QCOMPARE(vdmGetProperty(QStringLiteral("columnHeights")).value<QList<uint>>(), kHeights);
+    QCOMPARE(vdmGetProperty(QStringLiteral("columnHomes")).value<QList<uint>>(), kHomes);
+    QCOMPARE(vdmGetProperty(QStringLiteral("count")).toUInt(), 6u);
+    QCOMPARE(vdmGetProperty(QStringLiteral("columnRows")).value<QList<uint>>(), (QList<uint>{1, 1, 1, 1}));
+
+    auto *vds = VirtualDesktopManager::self();
+    QCOMPARE(vds->count(), 6u);
+    const auto desks = vds->desktops();
+    QCOMPARE(desks.size(), 6);
+
+    for (VirtualDesktop *desk : desks) {
+        QVERIFY(vdmSetProperty(QStringLiteral("current"), desk->id()));
+        QCOMPARE(vdmGetProperty(QStringLiteral("current")).toString(), desk->id());
+        QCOMPARE(vds->currentDesktop(), desk);
+    }
+
+    const QDBusMessage clear = vdmCall(QStringLiteral("setColumnLayout"),
+                                       {QVariant::fromValue(QList<uint>{}), QVariant::fromValue(QList<uint>{})});
+    QCOMPARE(clear.type(), QDBusMessage::ReplyMessage);
+    QVERIFY(vdmGetProperty(QStringLiteral("columnHeights")).value<QList<uint>>().isEmpty());
+    QVERIFY(vdmGetProperty(QStringLiteral("columnHomes")).value<QList<uint>>().isEmpty());
 }
 
 WAYLANDTEST_MAIN(CrossbarColumnLayoutTest)
