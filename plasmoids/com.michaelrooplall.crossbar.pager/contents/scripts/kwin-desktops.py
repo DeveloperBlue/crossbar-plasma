@@ -59,10 +59,16 @@ def main() -> int:
     def get(name):
         return unwrap(props.Get(iface, name))
 
+    try:
+        column_rows = [int(unwrap(x)) for x in get("columnRows")]
+    except Exception:
+        # Stock KWin has no columnRows: not a CrossBar compositor.
+        print(json.dumps({"crossbar": False}))
+        return 0
+
     current = str(get("current"))
     count = int(unwrap(get("count")))
     rows = int(unwrap(get("rows")))
-    column_rows = [int(unwrap(x)) for x in get("columnRows")]
     try:
         column_heights = [int(unwrap(x)) for x in get("columnHeights")]
         column_homes = [int(unwrap(x)) for x in get("columnHomes")]
@@ -84,6 +90,7 @@ def main() -> int:
     )
 
     print(json.dumps({
+        "crossbar": True,
         "current": current,
         "count": count,
         "rows": grid_rows,

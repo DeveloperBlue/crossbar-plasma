@@ -18,12 +18,15 @@ PlasmoidItem {
 
     preferredRepresentation: compactRepresentation
     toolTipMainText: "CrossBar Pager"
-    toolTipSubText: columnCount > 0 ? (columnCount + " columns") : "Waiting for KWin…"
+    toolTipSubText: notCrossbarSession ? "Not a CrossBar session"
+        : (columnCount > 0 ? (columnCount + " columns") : "Waiting for KWin…")
 
     // Connector name for this panel's screen (e.g. DP-1); set from compactRepresentation
     property string panelScreenName: ""
     property int desktopPulse: 0
 
+    // True when the running compositor is stock KWin (no CrossBar D-Bus API).
+    property bool notCrossbarSession: false
     property int desktopRows: 2
     property var columnRows: []
     property var columnHeights: []
@@ -86,6 +89,15 @@ PlasmoidItem {
     function applyPayload(obj) {
         if (!obj || obj.error)
             return;
+        notCrossbarSession = obj.crossbar === false;
+        if (notCrossbarSession) {
+            columnRows = [];
+            columnHeights = [];
+            columnHomes = [];
+            desktopList = [];
+            desktopGrid = [];
+            return;
+        }
         // current comes from VirtualDesktopInfo (per-screen); helper supplies grid + columnRows
         desktopRows = Number(obj.rows) || 2;
         columnRows = (obj.columnRows || []).map(function (v) { return Number(v); });
@@ -365,8 +377,16 @@ PlasmoidItem {
         Layout.minimumHeight: 28
         Layout.fillHeight: true
 
+        QQC2.Label {
+            anchors.centerIn: parent
+            visible: root.notCrossbarSession
+            text: "Not a CrossBar session"
+            opacity: 0.7
+        }
+
         Row {
             anchors.centerIn: parent
+            visible: !root.notCrossbarSession
             height: Math.max(compact.iconSize * 2 + 8, parent.height - 4)
             spacing: compact.gap
 
