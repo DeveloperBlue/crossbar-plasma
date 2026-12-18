@@ -13,6 +13,14 @@ mkdir -p "$DEST"
 cp -a "$ROOT/contents" "$DEST/"
 cp -a "$ROOT/metadata.json" "$DEST/"
 echo "Installed to $DEST"
+
+# Point existing panel widgets at the new id so they don't show as "Unknown".
+APPLETSRC="${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc"
+if [[ -f "$APPLETSRC" ]] && grep -qE '^plugin=com\.(mike\.independentcolumns|crossbar)\.pager$' "$APPLETSRC"; then
+  sed -i -E "s/^plugin=com\.(mike\.independentcolumns|crossbar)\.pager$/plugin=${PLUGIN_ID}/" "$APPLETSRC"
+  echo "Migrated existing panel widgets to $PLUGIN_ID."
+  echo "Restart plasmashell to apply: systemctl --user restart plasma-plasmashell.service"
+fi
 echo "Add to panel: right-click panel → Add or Manage Widgets → CrossBar Pager"
 echo "Remove the stock Pager if you do not want both."
 echo "If it does not appear, run: plasmashell --replace &"
