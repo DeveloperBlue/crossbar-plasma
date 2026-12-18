@@ -29,14 +29,15 @@ fi
 rm -rf "$STAGE"
 mkdir -p "$STAGE$PREFIX" "$STAGE/usr/bin" "$STAGE/usr/share/wayland-sessions" \
   "$STAGE/etc/xdg/plasma-workspace/env" \
-  "$STAGE/usr/share/doc/${PKG_NAME}" \
-  "$STAGE$PREFIX/libexec" "$STAGE$PREFIX/share/crossbar" "$STAGE/DEBIAN"
+  "$STAGE/usr/share/doc/${PKG_NAME}" "$STAGE/DEBIAN"
 
 DESTDIR="$STAGE" cmake --install "$BUILD_DIR"
+# Trimming deletes empty directories, so create package-owned ones afterwards.
 "$PKG_ROOT/scripts/trim-prefix.sh" "$STAGE$PREFIX"
+mkdir -p "$STAGE$PREFIX/share/crossbar"
 
-install -m 0755 "$PKG_ROOT/bin/crossbar" "$STAGE$PREFIX/bin/"
-install -m 0755 "$PKG_ROOT/bin/crossbar-session" "$STAGE$PREFIX/libexec/"
+install -D -m 0755 "$PKG_ROOT/bin/crossbar" "$STAGE$PREFIX/bin/crossbar"
+install -D -m 0755 "$PKG_ROOT/bin/crossbar-session" "$STAGE$PREFIX/libexec/crossbar-session"
 ln -sfn "$PREFIX/bin/crossbar" "$STAGE/usr/bin/crossbar"
 echo "$CB_VERSION" >"$STAGE$PREFIX/share/crossbar/VERSION"
 
