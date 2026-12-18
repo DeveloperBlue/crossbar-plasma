@@ -43,6 +43,9 @@ EOF
 chmod 644 "$DROPIN"
 chmod 755 "$ENV_SCRIPT"
 
+# Legacy dev-era files sort after crossbar.conf and would override its PATH.
+rm -f "$DROPIN_DIR/independent-columns.conf" "$ENV_DIR/independent-columns.sh"
+
 systemctl --user daemon-reload
 
 echo "KWin CrossBar enabled."
