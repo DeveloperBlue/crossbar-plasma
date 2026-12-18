@@ -5,9 +5,8 @@ on:
   workflow_dispatch:
   pull_request:
     branches: [crossbar, main, master]
-  push:
-    tags:
-      - 'cb-*'
+  # Release (Ubuntu 26.10) calls this first and only packages if it passes.
+  workflow_call:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
