@@ -194,12 +194,61 @@ not want both.
 3. Navigate: horizontal motion changes column; vertical motion changes
    desktop **within** that column.
 
+## Navigation: gestures and shortcuts
+
+These are stock KWin gestures and shortcuts; CrossBar changes where some of
+them land (see below). Shortcuts can be rebound in **System Settings →
+Keyboard → Shortcuts → KWin**.
+
+### Touchpad
+
+| Gesture | Action |
+|---|---|
+| 3 or 4 fingers left / right | Switch to the desktop to the right / left |
+| 3 fingers up / down | Switch to the desktop below / above |
+| 4 fingers up | Overview |
+| 4 fingers down | Grid View |
+
+Swipes follow your fingers: swiping left reveals the desktop on the right.
+Lift past about a quarter of the distance to switch; otherwise it springs
+back. A swipe only works in a direction that has more than one desktop.
+
+### Touchscreen
+
+| Gesture | Action |
+|---|---|
+| 3 fingers left / right | Switch to the desktop to the right / left |
+| 3 fingers up / down | Overview / Grid View |
+
+### Keyboard
+
+| Shortcut | Action |
+|---|---|
+| Meta+Ctrl+Left / Right | Switch one desktop left / right |
+| Meta+Ctrl+Up / Down | Switch one desktop up / down |
+| Meta+F1 … F4 (or Ctrl+F1 … F4) | Switch to desktop 1 … 4 |
+| Meta+Alt+scroll | Next / previous desktop |
+
+Desktops 5 and higher have unbound "Switch to Desktop N" shortcuts you can
+assign.
+
+### What CrossBar changes
+
+- **Left / right** goes to the target column's **remembered row** (the desktop
+  you last used in that column), not the same row you are leaving. If that
+  column has no desktop at that row, the nearest desktop in the column is used.
+  The slide animation previews that destination.
+- **Up / down** moves within the current column and skips empty cells in
+  irregular layouts. It does not remember anything.
+- At the edge of a column or row nothing happens, unless **Desktop navigation
+  wraps around** is enabled in Virtual Desktops settings (off by default).
+
 ## CI / releases
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | manual / PR / tag `cb-*` | Build + Layers A+B on `ubuntu:26.10` |
-| [`.github/workflows/release-ubuntu.yml`](.github/workflows/release-ubuntu.yml) | tag `cb-*` or manual | Build `.deb`, attach to GitHub Release |
+| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | manual / PR / called by release | Build + Layers A+B on `ubuntu:26.10` |
+| [`.github/workflows/release-ubuntu.yml`](.github/workflows/release-ubuntu.yml) | tag `cb-*` or manual | Runs CI first; if it passes, builds the `.deb` (tags also publish a GitHub Release) |
 
 Tag a release:
 
