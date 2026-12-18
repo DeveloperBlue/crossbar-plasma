@@ -42,8 +42,9 @@ cat >"$DROPIN" <<EOF
 [Service]
 Environment=PATH=$PREFIX/bin:/usr/bin:/bin
 Environment=LD_LIBRARY_PATH=$LIBDIR
-Environment=QT_PLUGIN_PATH=$LIBDIR/qt6/plugins
-Environment=QML2_IMPORT_PATH=$LIBDIR/qt6/qml
+Environment=QT_PLUGIN_PATH=$LIBDIR/plugins
+Environment=QML_IMPORT_PATH=$LIBDIR/qml
+Environment=QML2_IMPORT_PATH=$LIBDIR/qml
 Environment=XDG_DATA_DIRS=$PREFIX/share:/usr/local/share:/usr/share
 EOF
 systemctl --user daemon-reload 2>/dev/null || true

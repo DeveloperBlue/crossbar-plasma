@@ -7,8 +7,9 @@ if [ "${CROSSBAR_SESSION:-}" = "1" ]; then
   [ -d "$_cb_lib" ] || _cb_lib="$_cb_prefix/lib"
   export PATH="$_cb_prefix/bin:$PATH"
   export LD_LIBRARY_PATH="$_cb_lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-  export QT_PLUGIN_PATH="$_cb_lib/qt6/plugins${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
-  export QML2_IMPORT_PATH="$_cb_lib/qt6/qml${QML2_IMPORT_PATH:+:$QML2_IMPORT_PATH}"
+  export QT_PLUGIN_PATH="$_cb_lib/plugins${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
+  export QML_IMPORT_PATH="$_cb_lib/qml${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
+  export QML2_IMPORT_PATH="$_cb_lib/qml${QML2_IMPORT_PATH:+:$QML2_IMPORT_PATH}"
   export XDG_DATA_DIRS="$_cb_prefix/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
   unset _cb_prefix _cb_lib
 fi
