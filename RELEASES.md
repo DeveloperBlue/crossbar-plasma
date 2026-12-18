@@ -48,7 +48,7 @@ script in `/etc/xdg/plasma-workspace/env/`). `crossbar-enable` /
 
 | Piece | Location |
 |---|---|
-| End-user install docs | [`README.md`](README.md) |
+| End-user install docs | [`README.md`](README.md); build and release: [`docs/BUILDING.md`](docs/BUILDING.md) |
 | Enable / disable / session | [`packaging/bin/`](packaging/bin/), [`packaging/sessions/`](packaging/sessions/) |
 | Ubuntu `.deb` builder | [`packaging/scripts/build-deb.sh`](packaging/scripts/build-deb.sh) |
 | Arch PKGBUILD stub | [`packaging/arch/PKGBUILD`](packaging/arch/PKGBUILD) |
