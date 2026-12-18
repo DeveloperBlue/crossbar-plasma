@@ -19,8 +19,8 @@ rollback.
 ## Choose a method
 
 Preferred order: **apt repo (PPA)** → other package feeds → GitHub `.deb` →
-source. Every method needs the **post-install** step below (or the SDDM
-session).
+source. Every method ends the same way: log out and pick the
+**Plasma CrossBar (Wayland)** session (see **After installing**).
 
 ### Ubuntu / Kubuntu — apt (recommended)
 
@@ -35,8 +35,7 @@ PPA name with the real one):
 sudo add-apt-repository ppa:EXAMPLE/crossbar
 sudo apt update
 sudo apt install crossbar-kwin
-crossbar-enable
-# log out and back in — or pick "Plasma CrossBar (Wayland)" at login
+# log out, pick "Plasma CrossBar (Wayland)" at the login screen
 ```
 
 Apt does **not** shop around for “the best distro.” You are already on
@@ -58,13 +57,13 @@ refresh CrossBar**; you re-download when you want a newer release.
 ```bash
 # Download the .deb built for your Ubuntu release (e.g. 26.10), then:
 sudo apt install ./crossbar-kwin_*.deb
-crossbar-enable
+# log out, pick "Plasma CrossBar (Wayland)" at the login screen
 ```
 
 ### Arch Linux (AUR-style PKGBUILD)
 
 Starter PKGBUILD: [`packaging/arch/PKGBUILD`](packaging/arch/PKGBUILD).
-Point `url=` at your fork, then `makepkg -si`. Same enable / session flow.
+Point `url=` at your fork, then `makepkg -si`. Same session flow.
 
 ### Fedora / openSUSE / Nix
 
@@ -89,8 +88,9 @@ sudo install -m 0755 packaging/bin/crossbar-session \
 sudo ln -sfn /opt/crossbar/bin/crossbar-{enable,disable,status} /usr/bin/
 sudo install -m 0644 packaging/sessions/plasma-crossbar.desktop \
   /usr/share/wayland-sessions/
-
-crossbar-enable
+sudo install -D -m 0644 packaging/etc/crossbar-session.sh \
+  /etc/xdg/plasma-workspace/env/crossbar-session.sh
+# log out, pick "Plasma CrossBar (Wayland)" at the login screen
 ```
 
 For day-to-day hacking you can point the enable drop-in at a **build tree**
@@ -113,29 +113,48 @@ daily driving.
 
 ## After installing
 
-Every method needs this once (session entry does it for you):
+1. Log out.
+2. At the login screen, pick **Plasma CrossBar (Wayland)** and log in.
+
+That is all. The session writes nothing persistent: its compositor override
+lives in `$XDG_RUNTIME_DIR` and disappears at logout. SDDM remembers your last
+session, so you stay on CrossBar until you choose otherwise.
+
+Check (inside a CrossBar session):
+
+```bash
+crossbar-status
+```
+
+You want `columnRows` present on the VirtualDesktopManager D-Bus interface and
+`running:` pointing at `/opt/crossbar/bin/kwin_wayland`.
+
+A fresh install behaves like a plain grid of virtual desktops, except each
+column remembers its own row when you move left or right. To build irregular
+columns, open **System Settings → Virtual Desktops**.
+
+### Going back to stock KWin
+
+Log out and pick **Plasma (Wayland)**. Nothing to undo.
+
+Your CrossBar layout is stored in `~/.config/kwinrc`. Stock KWin ignores it and
+re-flows the same desktops into a plain grid using the desktop count and row
+count, so neighbours may change. If you add or remove desktops while on stock,
+the saved CrossBar layout no longer matches and is discarded the next time
+CrossBar runs.
+
+### Advanced: CrossBar in every login
+
+If your login manager does not list the CrossBar session, or you want CrossBar
+for every Plasma login of your user (including "Plasma (Wayland)"):
 
 ```bash
 crossbar-enable
 # log out and back in
 ```
 
-Check:
-
-```bash
-crossbar-status
-```
-
-You want `columnRows` present on the VirtualDesktopManager D-Bus interface.
-
-### Rollback
-
-```bash
-crossbar-disable
-# log out and back in  → stock KWin
-```
-
-Or pick the normal **Plasma (Wayland)** session after disable.
+Undo with `crossbar-disable` and a logout. Do not use this if you want the
+login screen to choose between CrossBar and stock.
 
 ### Updates
 

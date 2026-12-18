@@ -1,20 +1,56 @@
 #!/usr/bin/env bash
-# SDDM / GDM session entry: enable CrossBar for this user, then start Plasma.
+# SDDM / GDM session entry for "Plasma CrossBar (Wayland)".
+#
+# Nothing persistent is written: the compositor override lives in
+# $XDG_RUNTIME_DIR (tmpfs, removed at logout) and the session environment is
+# applied by /etc/xdg/plasma-workspace/env/crossbar-session.sh only while
+# CROSSBAR_SESSION=1. Picking "Plasma (Wayland)" at the next login therefore
+# gives stock KWin with no cleanup step.
 set -euo pipefail
 
 PREFIX="${CROSSBAR_PREFIX:-/opt/crossbar}"
 export CROSSBAR_PREFIX="$PREFIX"
+export CROSSBAR_SESSION=1
 
-if [[ -x "$PREFIX/bin/crossbar-enable" ]]; then
-  "$PREFIX/bin/crossbar-enable"
-elif [[ -x /usr/bin/crossbar-enable ]]; then
-  /usr/bin/crossbar-enable
-else
-  echo "crossbar-enable not found" >&2
+if [[ ! -x "$PREFIX/bin/kwin_wayland" ]]; then
+  echo "crossbar-session: $PREFIX/bin/kwin_wayland not found" >&2
+  exit 1
+fi
+if [[ -z "${XDG_RUNTIME_DIR:-}" ]]; then
+  echo "crossbar-session: XDG_RUNTIME_DIR is not set" >&2
   exit 1
 fi
 
-if [[ -x /usr/lib/x86_64-linux-gnu/libexec/plasma-dbus-run-session-if-needed ]]; then
-  exec /usr/lib/x86_64-linux-gnu/libexec/plasma-dbus-run-session-if-needed /usr/bin/startplasma-wayland
+LIBDIR="$PREFIX/lib/$(uname -m)-linux-gnu"
+if [[ ! -d "$LIBDIR" ]]; then
+  LIBDIR="$PREFIX/lib"
 fi
-exec /usr/bin/startplasma-wayland
+
+DROPIN_DIR="$XDG_RUNTIME_DIR/systemd/user/plasma-kwin_wayland.service.d"
+DROPIN="$DROPIN_DIR/crossbar-session.conf"
+
+cleanup() {
+  rm -f "$DROPIN"
+  rmdir "$DROPIN_DIR" 2>/dev/null || true
+  systemctl --user daemon-reload 2>/dev/null || true
+}
+trap cleanup EXIT
+
+mkdir -p "$DROPIN_DIR"
+cat >"$DROPIN" <<EOF
+# Written by crossbar-session for this login only; removed at logout.
+[Service]
+Environment=PATH=$PREFIX/bin:/usr/bin:/bin
+Environment=LD_LIBRARY_PATH=$LIBDIR
+Environment=QT_PLUGIN_PATH=$LIBDIR/qt6/plugins
+Environment=QML2_IMPORT_PATH=$LIBDIR/qt6/qml
+Environment=XDG_DATA_DIRS=$PREFIX/share:/usr/local/share:/usr/share
+EOF
+systemctl --user daemon-reload 2>/dev/null || true
+
+# Not exec'd: the EXIT trap must run when the Plasma session ends.
+if [[ -x /usr/lib/x86_64-linux-gnu/libexec/plasma-dbus-run-session-if-needed ]]; then
+  /usr/lib/x86_64-linux-gnu/libexec/plasma-dbus-run-session-if-needed /usr/bin/startplasma-wayland
+else
+  /usr/bin/startplasma-wayland
+fi

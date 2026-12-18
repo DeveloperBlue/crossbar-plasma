@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
-# Enable KWin CrossBar for the next Plasma login (parallel to stock KWin).
+# ADVANCED: make KWin CrossBar the compositor for EVERY Plasma login of this
+# user, including the stock "Plasma (Wayland)" session. Most people should not
+# need this: pick "Plasma CrossBar (Wayland)" at the login screen instead, which
+# changes nothing persistent. Use this only when your login manager does not
+# list the CrossBar session. Undo with crossbar-disable.
 set -euo pipefail
 
 PREFIX="${CROSSBAR_PREFIX:-/opt/crossbar}"
@@ -48,7 +52,8 @@ rm -f "$DROPIN_DIR/independent-columns.conf" "$ENV_DIR/independent-columns.sh"
 
 systemctl --user daemon-reload
 
-echo "KWin CrossBar enabled."
+echo "KWin CrossBar enabled for ALL Plasma logins of this user (advanced mode)."
+echo "Prefer the 'Plasma CrossBar (Wayland)' login session if you can; it needs no cleanup."
 echo "  systemd drop-in: $DROPIN"
 echo "  Plasma env:      $ENV_SCRIPT"
 echo "Log out and back in (or reboot) to run the custom compositor."

@@ -2,35 +2,46 @@
 set -euo pipefail
 
 PREFIX="${CROSSBAR_PREFIX:-/opt/crossbar}"
-DROPIN="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/plasma-kwin_wayland.service.d/crossbar.conf"
-ENV_SCRIPT="${XDG_CONFIG_HOME:-$HOME/.config}/plasma-workspace/env/crossbar.sh"
-LEGACY_DROPIN="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/plasma-kwin_wayland.service.d/independent-columns.conf"
+CFG="${XDG_CONFIG_HOME:-$HOME/.config}"
+DROPIN="$CFG/systemd/user/plasma-kwin_wayland.service.d/crossbar.conf"
+ENV_SCRIPT="$CFG/plasma-workspace/env/crossbar.sh"
+LEGACY_DROPIN="$CFG/systemd/user/plasma-kwin_wayland.service.d/independent-columns.conf"
+SESSION_DROPIN="${XDG_RUNTIME_DIR:-/nonexistent}/systemd/user/plasma-kwin_wayland.service.d/crossbar-session.conf"
 
-echo "prefix:  $PREFIX"
+echo "prefix:     $PREFIX"
 if [[ -x "$PREFIX/bin/kwin_wayland" ]]; then
-  echo "binary:  ok ($PREFIX/bin/kwin_wayland)"
+  echo "binary:     ok ($PREFIX/bin/kwin_wayland)"
 else
-  echo "binary:  MISSING"
+  echo "binary:     MISSING"
+fi
+
+if [[ -e "$SESSION_DROPIN" ]]; then
+  echo "session:    Plasma CrossBar (Wayland) login (this login only)"
+else
+  echo "session:    not a CrossBar session login"
 fi
 
 if [[ -e "$DROPIN" ]]; then
-  echo "drop-in: enabled ($DROPIN)"
+  echo "always-on:  enabled via crossbar-enable ($DROPIN)"
 elif [[ -e "$LEGACY_DROPIN" ]]; then
-  echo "drop-in: enabled (legacy independent-columns.conf — re-run crossbar-enable)"
+  echo "always-on:  enabled (legacy independent-columns.conf, re-run crossbar-enable)"
 else
-  echo "drop-in: disabled"
+  echo "always-on:  off"
 fi
 
 if [[ -e "$ENV_SCRIPT" ]]; then
-  echo "env:     enabled ($ENV_SCRIPT)"
-else
-  echo "env:     disabled"
+  echo "env:        always-on ($ENV_SCRIPT)"
+fi
+
+running="$(pgrep -x kwin_wayland | head -1 || true)"
+if [[ -n "$running" ]]; then
+  echo "running:    $(readlink -f "/proc/$running/exe")"
 fi
 
 if command -v qdbus6 >/dev/null 2>&1; then
   if qdbus6 org.kde.KWin /VirtualDesktopManager 2>/dev/null | grep -q columnRows; then
-    echo "dbus:    columnRows present (CrossBar compositor is live)"
+    echo "dbus:       columnRows present (CrossBar compositor is live)"
   else
-    echo "dbus:    columnRows absent (stock KWin, or not in a Plasma session)"
+    echo "dbus:       columnRows absent (stock KWin, or not in a Plasma session)"
   fi
 fi

@@ -11,8 +11,10 @@ stays on the system.
 | `scripts/smoke-crossbar-dbus.sh` | Layer B: live D-Bus fixture smoke |
 | `scripts/verify-crossbar-visual.sh` | Layer C: visual gate checklist |
 | `../plasmoids/com.michaelrooplall.crossbar.pager/` | Bundled CrossBar Pager (in `.deb`) |
-| `bin/crossbar-enable` | user systemd drop-in + Plasma env |
-| `bin/crossbar-disable` | remove drop-in / env |
+| `bin/crossbar-session` | login session: runtime-dir drop-in, then Plasma (nothing persistent) |
+| `etc/crossbar-session.sh` | `/etc/xdg/plasma-workspace/env/`; applies env only when `CROSSBAR_SESSION=1` |
+| `bin/crossbar-enable` | advanced: persistent user drop-in + env for every login |
+| `bin/crossbar-disable` | remove the persistent drop-in / env |
 | `sessions/plasma-crossbar.desktop` | SDDM session entry |
 | `arch/PKGBUILD` | Arch starter |
 

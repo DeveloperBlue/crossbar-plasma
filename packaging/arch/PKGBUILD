@@ -35,6 +35,8 @@ package() {
     "${pkgdir}/opt/crossbar/libexec/crossbar-session"
   install -Dm644 packaging/sessions/plasma-crossbar.desktop \
     "${pkgdir}/usr/share/wayland-sessions/plasma-crossbar.desktop"
+  install -Dm644 packaging/etc/crossbar-session.sh \
+    "${pkgdir}/etc/xdg/plasma-workspace/env/crossbar-session.sh"
   ln -s /opt/crossbar/bin/crossbar-enable "${pkgdir}/usr/bin/crossbar-enable"
   ln -s /opt/crossbar/bin/crossbar-disable "${pkgdir}/usr/bin/crossbar-disable"
   ln -s /opt/crossbar/bin/crossbar-status "${pkgdir}/usr/bin/crossbar-status"

@@ -40,9 +40,11 @@ upstream dep freeze for every distro.
 ## Recommended shipping model (implemented)
 
 **Parallel prefix package** under `/opt/crossbar` — stock
-`kwin-wayland` stays installed. Users run `crossbar-enable` or
-pick **Plasma CrossBar (Wayland)** at login. Rollback:
-`crossbar-disable`.
+`kwin-wayland` stays installed. Users pick **Plasma CrossBar (Wayland)**
+at login and go back by picking **Plasma (Wayland)**; the CrossBar session
+writes no persistent files (runtime-dir drop-in plus a session-gated env
+script in `/etc/xdg/plasma-workspace/env/`). `crossbar-enable` /
+`crossbar-disable` remain as an advanced always-on mode.
 
 | Piece | Location |
 |---|---|

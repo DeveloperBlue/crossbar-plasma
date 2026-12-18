@@ -26,6 +26,7 @@ fi
 
 rm -rf "$STAGE"
 mkdir -p "$STAGE$PREFIX" "$STAGE/usr/bin" "$STAGE/usr/share/wayland-sessions" \
+  "$STAGE/etc/xdg/plasma-workspace/env" \
   "$STAGE/usr/share/doc/crossbar-kwin" \
   "$STAGE$PREFIX/libexec" "$STAGE/DEBIAN"
 
@@ -41,6 +42,9 @@ ln -sfn "$PREFIX/bin/crossbar-status" "$STAGE/usr/bin/crossbar-status"
 
 install -m 0644 "$PKG_ROOT/sessions/plasma-crossbar.desktop" \
   "$STAGE/usr/share/wayland-sessions/"
+# Session-only environment (no-op unless CROSSBAR_SESSION=1).
+install -m 0644 "$PKG_ROOT/etc/crossbar-session.sh" \
+  "$STAGE/etc/xdg/plasma-workspace/env/crossbar-session.sh"
 
 # Bundled plasmoid (in-tree). Override with PAGER_PACKAGE_DIR if needed.
 PAGER_PLUGIN_ID="com.michaelrooplall.crossbar.pager"
@@ -68,12 +72,15 @@ This package installs alongside stock kwin-wayland under ${PREFIX}.
 It does not replace /usr/bin/kwin_wayland.
 
 After install:
-  crossbar-enable    # or pick "Plasma CrossBar (Wayland)" at login
-  log out and back in
+  log out, pick "Plasma CrossBar (Wayland)" at the login screen, log in
 
-Rollback:
-  crossbar-disable
-  log out and back in
+Go back to stock KWin:
+  log out, pick "Plasma (Wayland)" at the login screen
+  (the CrossBar session writes nothing persistent)
+
+Advanced (login managers without the session entry):
+  crossbar-enable    # CrossBar for every Plasma login of your user
+  crossbar-disable   # undo, then log out and back in
 
 Built for: ${DISTRO_ID} ${DISTRO_VERSION} (${ARCH})
 EOF
@@ -95,15 +102,15 @@ Homepage: https://github.com/${GITHUB_REPOSITORY:-OWNER/kwin-crossbar}
 Description: KWin CrossBar — cross-bar style virtual desktops
  Cross-bar style virtual desktops. Columns move independently.
  Ships a parallel compositor under ${PREFIX}; stock KWin stays
- installed. Enable with crossbar-enable or the SDDM session
- "Plasma CrossBar (Wayland)".
+ installed. Choose the "Plasma CrossBar (Wayland)" login session to use
+ it, or "Plasma (Wayland)" for stock KWin.
 EOF
 
 cat >"$STAGE/DEBIAN/postinst" <<'EOF'
 #!/bin/sh
 set -e
-echo "KWin CrossBar installed. Run: crossbar-enable && log out"
-echo "Or choose 'Plasma CrossBar (Wayland)' at the login screen."
+echo "KWin CrossBar installed. Log out and choose 'Plasma CrossBar (Wayland)' at the login screen."
+echo "Choose 'Plasma (Wayland)' to go back to stock KWin. Advanced: crossbar-enable / crossbar-disable."
 EOF
 chmod 0755 "$STAGE/DEBIAN/postinst"
 

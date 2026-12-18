@@ -87,13 +87,18 @@ jobs:
 
             ```bash
             sudo apt install ./crossbar-kwin_*.deb
-            crossbar-enable
-            # then log out and back in
             ```
 
-            Or pick **Plasma CrossBar (Wayland)** at the login screen.
+            Then log out and pick **Plasma CrossBar (Wayland)** at the login screen.
 
-            Rollback: `crossbar-disable` and log out.
+            Go back to stock KWin: log out and pick **Plasma (Wayland)**.
+            The CrossBar session writes nothing persistent.
+            Advanced (CrossBar in every login): `crossbar-enable` / `crossbar-disable`.
+
+            A fresh install behaves like a plain desktop grid with per-column
+            row memory. Build irregular columns in System Settings, Virtual Desktops.
+            Stock KWin ignores a saved CrossBar layout and re-flows the desktops
+            into a plain grid.
 
             Includes the CrossBar Pager plasmoid (add it to a panel if you want it).
             See the README for source builds and Arch PKGBUILD.
