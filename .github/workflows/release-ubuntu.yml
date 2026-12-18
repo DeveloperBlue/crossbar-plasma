@@ -91,7 +91,7 @@ jobs:
             # then log out and back in
             ```
 
-            Or pick **Plasma (CrossBar)** at the login screen.
+            Or pick **Plasma CrossBar (Wayland)** at the login screen.
 
             Rollback: `crossbar-disable` and log out.
 

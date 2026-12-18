@@ -36,7 +36,7 @@ sudo add-apt-repository ppa:EXAMPLE/crossbar
 sudo apt update
 sudo apt install crossbar-kwin
 crossbar-enable
-# log out and back in — or pick "Plasma (CrossBar)" at login
+# log out and back in — or pick "Plasma CrossBar (Wayland)" at login
 ```
 
 Apt does **not** shop around for “the best distro.” You are already on

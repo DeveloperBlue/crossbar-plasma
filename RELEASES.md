@@ -41,7 +41,7 @@ upstream dep freeze for every distro.
 
 **Parallel prefix package** under `/opt/crossbar` — stock
 `kwin-wayland` stays installed. Users run `crossbar-enable` or
-pick **Plasma (CrossBar)** at login. Rollback:
+pick **Plasma CrossBar (Wayland)** at login. Rollback:
 `crossbar-disable`.
 
 | Piece | Location |

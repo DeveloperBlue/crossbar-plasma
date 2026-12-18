@@ -68,7 +68,7 @@ This package installs alongside stock kwin-wayland under ${PREFIX}.
 It does not replace /usr/bin/kwin_wayland.
 
 After install:
-  crossbar-enable    # or pick "Plasma (CrossBar)" at login
+  crossbar-enable    # or pick "Plasma CrossBar (Wayland)" at login
   log out and back in
 
 Rollback:
@@ -96,14 +96,14 @@ Description: KWin CrossBar — cross-bar style virtual desktops
  Cross-bar style virtual desktops. Columns move independently.
  Ships a parallel compositor under ${PREFIX}; stock KWin stays
  installed. Enable with crossbar-enable or the SDDM session
- "Plasma (CrossBar)".
+ "Plasma CrossBar (Wayland)".
 EOF
 
 cat >"$STAGE/DEBIAN/postinst" <<'EOF'
 #!/bin/sh
 set -e
 echo "KWin CrossBar installed. Run: crossbar-enable && log out"
-echo "Or choose 'Plasma (CrossBar)' at the login screen."
+echo "Or choose 'Plasma CrossBar (Wayland)' at the login screen."
 EOF
 chmod 0755 "$STAGE/DEBIAN/postinst"
 
