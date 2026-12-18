@@ -1,4 +1,4 @@
-# Packaging: KWin CrossBar
+# Packaging: CrossBar
 
 Builds a **parallel** compositor under `/opt/crossbar`. Stock `kwin-wayland`
 stays on the system.
@@ -13,8 +13,8 @@ stays on the system.
 | `../plasmoids/com.michaelrooplall.crossbar.pager/` | Bundled CrossBar Pager (in `.deb`) |
 | `bin/crossbar-session` | login session: runtime-dir drop-in, then Plasma (nothing persistent) |
 | `etc/crossbar-session.sh` | `/etc/xdg/plasma-workspace/env/`; applies env only when `CROSSBAR_SESSION=1` |
-| `bin/crossbar-enable` | advanced: persistent user drop-in + env for every login |
-| `bin/crossbar-disable` | remove the persistent drop-in / env |
+| `bin/crossbar` | user command: `status`, `enable` / `disable` (advanced always-on mode), `--version` |
+| `scripts/trim-prefix.sh` | drop developer files and stock duplicates from a staged install, strip debug info |
 | `sessions/plasma-crossbar.desktop` | SDDM session entry |
 | `arch/PKGBUILD` | Arch starter |
 

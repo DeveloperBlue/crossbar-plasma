@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Configure and build KWin CrossBar for a prefix install.
+# Configure and build CrossBar for a prefix install.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"

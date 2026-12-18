@@ -1,4 +1,4 @@
-# Releasing KWin CrossBar
+# Releasing CrossBar
 
 Notes on how to ship this fork (KWin + Virtual Desktops KCM) and the
 bundled pager plasmoid. Not a full runbook yet — decisions and gaps.
@@ -43,8 +43,8 @@ upstream dep freeze for every distro.
 `kwin-wayland` stays installed. Users pick **Plasma CrossBar (Wayland)**
 at login and go back by picking **Plasma (Wayland)**; the CrossBar session
 writes no persistent files (runtime-dir drop-in plus a session-gated env
-script in `/etc/xdg/plasma-workspace/env/`). `crossbar-enable` /
-`crossbar-disable` remain as an advanced always-on mode.
+script in `/etc/xdg/plasma-workspace/env/`). `crossbar enable` /
+`crossbar disable` remain as an advanced always-on mode.
 
 | Piece | Location |
 |---|---|
@@ -88,7 +88,7 @@ build-deps → cmake/ninja with prefix `/opt/crossbar` →
 
 ## TODO: maintainer update pipeline
 
-Goal: when upstream / distro KWin moves, KWin CrossBar follows without
+Goal: when upstream / distro KWin moves, CrossBar follows without
 a manual fire drill.
 
 Planned loop (not built yet):
@@ -152,7 +152,7 @@ for a human walk; not required when A+B are green.
 | Channel | What users see | Auto with stock `apt upgrade`? |
 |---|---|---|
 | **GitHub Releases** (current) | New `cb-*` assets; Watch → Releases on the fork | **No** — they re-download / reinstall the `.deb` |
-| **Launchpad PPA / COPR** (TODO) | `crossbar-kwin` appears in normal upgrade | **Yes**, if they added the repo — but only after *we* publish a new build |
+| **Launchpad PPA / COPR** (TODO) | `crossbar-plasma` appears in normal upgrade | **Yes**, if they added the repo — but only after *we* publish a new build |
 | **Replace-stock package** (not chosen) | Our package *is* `kwin-wayland` | Apt upgrades “kwin” into our build when we publish |
 
 **Important:** Ubuntu updating archive `kwin-wayland` does **not** rebuild

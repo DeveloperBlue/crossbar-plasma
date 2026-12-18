@@ -1,4 +1,4 @@
-# Building and releasing KWin CrossBar
+# Building and releasing CrossBar
 
 User-facing install and usage docs are in the [README](../README.md). This page
 is for people building from source, hacking on CrossBar, or cutting a release.
@@ -16,21 +16,26 @@ Then either build a package (recommended):
 
 ```bash
 packaging/scripts/build-deb.sh                      # writes dist/*.deb
-sudo apt install ./dist/crossbar-kwin_*.deb
+sudo apt install ./dist/crossbar-plasma_*.deb
 ```
 
 or install by hand:
 
 ```bash
 sudo cmake --install build-ic
-sudo install -D -m 0755 packaging/bin/crossbar-{enable,disable,status} -t /opt/crossbar/bin/
+sudo install -D -m 0755 packaging/bin/crossbar -t /opt/crossbar/bin/
 sudo install -D -m 0755 packaging/bin/crossbar-session -t /opt/crossbar/libexec/
-sudo ln -sfn /opt/crossbar/bin/crossbar-{enable,disable,status} /usr/bin/
+sudo ln -sfn /opt/crossbar/bin/crossbar /usr/bin/crossbar
 sudo install -D -m 0644 packaging/sessions/plasma-crossbar.desktop -t /usr/share/wayland-sessions/
 sudo install -D -m 0644 packaging/etc/crossbar-session.sh /etc/xdg/plasma-workspace/env/crossbar-session.sh
 ```
 
 Log out and pick **Plasma CrossBar (Wayland)**.
+
+The package contains only what end users need: `build-deb.sh` runs
+[`trim-prefix.sh`](../packaging/scripts/trim-prefix.sh), which drops developer
+files (headers, CMake config), settings pages and data that stock KWin already
+installs, and strips debug info. A manual `cmake --install` keeps everything.
 
 Arch: a starter [`PKGBUILD`](../packaging/arch/PKGBUILD) is provided.
 

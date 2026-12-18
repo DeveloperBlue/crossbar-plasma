@@ -1,5 +1,5 @@
 /*
-    SPDX-FileCopyrightText: 2026 KWin CrossBar contributors
+    SPDX-FileCopyrightText: 2026 CrossBar contributors
     SPDX-License-Identifier: GPL-2.0-or-later
 
     Fixture 1-2-2-1 with homes {0,1,0,0}:

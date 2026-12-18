@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Produce an Ubuntu/Debian .deb that installs to /opt/crossbar
-# and does NOT Conflict with stock kwin (parallel + enable/disable model).
+# Produce an Ubuntu/Debian .deb that installs CrossBar to /opt/crossbar,
+# alongside stock KWin (no Conflicts with kwin-wayland).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 PKG_ROOT="$ROOT/packaging"
-IC_VERSION="$(tr -d ' \n' <"$PKG_ROOT/VERSION")"
+PKG_NAME="crossbar-plasma"
+CB_VERSION="$(tr -d ' \n' <"$PKG_ROOT/VERSION")"
 KWIN_VERSION="$(sed -n 's/set(PROJECT_VERSION "\([^"]*\)").*/\1/p' "$ROOT/CMakeLists.txt" | head -1)"
 DISTRO_ID="$(. /etc/os-release && echo "${ID}")"
 DISTRO_VERSION="$(. /etc/os-release && echo "${VERSION_ID}")"
@@ -14,11 +15,12 @@ PREFIX="${PREFIX:-/opt/crossbar}"
 BUILD_DIR="${BUILD_DIR:-$ROOT/build-ic}"
 STAGE="${STAGE:-$ROOT/build-ic-stage}"
 OUT_DIR="${OUT_DIR:-$ROOT/dist}"
+REPO="${GITHUB_REPOSITORY:-DeveloperBlue/crossbar-plasma}"
 
-DEB_NAME="crossbar-kwin_${IC_VERSION}+kwin${KWIN_VERSION}-1_${DISTRO_ID}${DISTRO_VERSION}_${ARCH}.deb"
-DEB_PKG_VERSION="${IC_VERSION}+kwin${KWIN_VERSION}-1"
+DEB_PKG_VERSION="${CB_VERSION}+kwin${KWIN_VERSION}-1"
+DEB_NAME="${PKG_NAME}_${DEB_PKG_VERSION}_${DISTRO_ID}${DISTRO_VERSION}_${ARCH}.deb"
 
-echo "==> KWin CrossBar ${IC_VERSION} (KWin ${KWIN_VERSION}) → ${DEB_NAME}"
+echo "==> CrossBar ${CB_VERSION} (KWin ${KWIN_VERSION}) -> ${DEB_NAME}"
 
 if [[ ! -f "$BUILD_DIR/build.ninja" && ! -f "$BUILD_DIR/Makefile" ]]; then
   PREFIX="$PREFIX" BUILD_DIR="$BUILD_DIR" "$PKG_ROOT/scripts/build.sh"
@@ -27,18 +29,16 @@ fi
 rm -rf "$STAGE"
 mkdir -p "$STAGE$PREFIX" "$STAGE/usr/bin" "$STAGE/usr/share/wayland-sessions" \
   "$STAGE/etc/xdg/plasma-workspace/env" \
-  "$STAGE/usr/share/doc/crossbar-kwin" \
-  "$STAGE$PREFIX/libexec" "$STAGE/DEBIAN"
+  "$STAGE/usr/share/doc/${PKG_NAME}" \
+  "$STAGE$PREFIX/libexec" "$STAGE$PREFIX/share/crossbar" "$STAGE/DEBIAN"
 
 DESTDIR="$STAGE" cmake --install "$BUILD_DIR"
+"$PKG_ROOT/scripts/trim-prefix.sh" "$STAGE$PREFIX"
 
-install -m 0755 "$PKG_ROOT/bin/crossbar-enable" "$STAGE$PREFIX/bin/"
-install -m 0755 "$PKG_ROOT/bin/crossbar-disable" "$STAGE$PREFIX/bin/"
-install -m 0755 "$PKG_ROOT/bin/crossbar-status" "$STAGE$PREFIX/bin/"
+install -m 0755 "$PKG_ROOT/bin/crossbar" "$STAGE$PREFIX/bin/"
 install -m 0755 "$PKG_ROOT/bin/crossbar-session" "$STAGE$PREFIX/libexec/"
-ln -sfn "$PREFIX/bin/crossbar-enable" "$STAGE/usr/bin/crossbar-enable"
-ln -sfn "$PREFIX/bin/crossbar-disable" "$STAGE/usr/bin/crossbar-disable"
-ln -sfn "$PREFIX/bin/crossbar-status" "$STAGE/usr/bin/crossbar-status"
+ln -sfn "$PREFIX/bin/crossbar" "$STAGE/usr/bin/crossbar"
+echo "$CB_VERSION" >"$STAGE$PREFIX/share/crossbar/VERSION"
 
 install -m 0644 "$PKG_ROOT/sessions/plasma-crossbar.desktop" \
   "$STAGE/usr/share/wayland-sessions/"
@@ -63,15 +63,16 @@ else
   echo "WARNING: CrossBar Pager not found at $PAGER_PACKAGE_DIR" >&2
 fi
 
-cat >"$STAGE/usr/share/doc/crossbar-kwin/README.Debian" <<EOF
-KWin CrossBar (${IC_VERSION}, based on KWin ${KWIN_VERSION})
+cat >"$STAGE/usr/share/doc/${PKG_NAME}/README.Debian" <<EOF
+CrossBar ${CB_VERSION} (based on KWin ${KWIN_VERSION})
 
-Cross-bar style virtual desktops. Columns move independently.
+Crossbar-style virtual desktops for KDE Plasma.
 
-This package installs alongside stock kwin-wayland under ${PREFIX}.
-It does not replace /usr/bin/kwin_wayland.
+Installs alongside stock KWin under ${PREFIX}; /usr/bin/kwin_wayland is
+not replaced. Developer files (headers, CMake config) are not included;
+build from source if you need them.
 
-After install:
+Use CrossBar:
   log out, pick "Plasma CrossBar (Wayland)" at the login screen, log in
 
 Go back to stock KWin:
@@ -79,8 +80,8 @@ Go back to stock KWin:
   (the CrossBar session writes nothing persistent)
 
 Advanced (login managers without the session entry):
-  crossbar-enable    # CrossBar for every Plasma login of your user
-  crossbar-disable   # undo, then log out and back in
+  crossbar enable    # CrossBar for every Plasma login of your user
+  crossbar disable   # undo, then log out and back in
 
 Built for: ${DISTRO_ID} ${DISTRO_VERSION} (${ARCH})
 EOF
@@ -88,29 +89,32 @@ EOF
 INSTALLED_SIZE="$(du -sk "$STAGE$PREFIX" | awk '{print $1}')"
 
 cat >"$STAGE/DEBIAN/control" <<EOF
-Package: crossbar-kwin
+Package: ${PKG_NAME}
 Version: ${DEB_PKG_VERSION}
 Section: x11
 Priority: optional
 Architecture: ${ARCH}
 Installed-Size: ${INSTALLED_SIZE}
 Maintainer: CrossBar packagers <noreply@localhost>
-Depends: kwin-wayland (>= ${KWIN_VERSION}), kwin-common (>= ${KWIN_VERSION}), plasma-workspace
+Depends: kwin-wayland (>= ${KWIN_VERSION}), kwin-common (>= ${KWIN_VERSION}), kwin-data (>= ${KWIN_VERSION}), plasma-workspace
 Recommends: qml6-module-qtquick, qml6-module-qtquick-layouts
 Provides: crossbar-compositor
-Homepage: https://github.com/${GITHUB_REPOSITORY:-OWNER/kwin-crossbar}
-Description: KWin CrossBar — cross-bar style virtual desktops
- Cross-bar style virtual desktops. Columns move independently.
- Ships a parallel compositor under ${PREFIX}; stock KWin stays
- installed. Choose the "Plasma CrossBar (Wayland)" login session to use
- it, or "Plasma (Wayland)" for stock KWin.
+Replaces: crossbar-kwin
+Conflicts: crossbar-kwin
+Homepage: https://github.com/${REPO}
+Description: Crossbar-style virtual desktops for KDE Plasma
+ CrossBar lets each column of virtual desktops have its own height and
+ remember its own position. It ships the CrossBar compositor (a KWin
+ build), its Virtual Desktops settings page, and the CrossBar Pager under
+ ${PREFIX}; stock KWin stays installed. Choose the "Plasma CrossBar
+ (Wayland)" login session to use it, or "Plasma (Wayland)" for stock KWin.
 EOF
 
 cat >"$STAGE/DEBIAN/postinst" <<'EOF'
 #!/bin/sh
 set -e
-echo "KWin CrossBar installed. Log out and choose 'Plasma CrossBar (Wayland)' at the login screen."
-echo "Choose 'Plasma (Wayland)' to go back to stock KWin. Advanced: crossbar-enable / crossbar-disable."
+echo "CrossBar installed. Log out and choose 'Plasma CrossBar (Wayland)' at the login screen."
+echo "Choose 'Plasma (Wayland)' to go back to stock KWin."
 EOF
 chmod 0755 "$STAGE/DEBIAN/postinst"
 

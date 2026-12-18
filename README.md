@@ -1,11 +1,12 @@
-# KWin CrossBar
+# CrossBar
 
-Virtual desktops with independent columns, for KDE Plasma on Wayland.
+Crossbar-style virtual desktops for KDE Plasma.
 
-CrossBar is a fork of [KWin](https://invent.kde.org/plasma/kwin) that lets each
-column of virtual desktops have its own height and remember its own position,
-like the cross-bar menu on a game console. Move left or right to change
-column; move up or down to change desktop inside the column you are in.
+CrossBar arranges your virtual desktops in independent columns, like the
+cross-bar menu on a game console: each column has its own height and remembers
+its own position. Move left or right to change column; move up or down to
+change desktop inside the column you are in. It is built on a fork of
+[KWin](https://invent.kde.org/plasma/kwin), Plasma's compositor.
 
 - **Irregular layouts.** Columns can have different heights, for example
   1-2-2-1, and each column can start at a different row.
@@ -27,10 +28,10 @@ column; move up or down to change desktop inside the column you are in.
 
 ## Install
 
-Download the latest `.deb` from [Releases](https://github.com/DeveloperBlue/kwin-crossbar/releases), then:
+Download the latest `.deb` from [Releases](https://github.com/DeveloperBlue/crossbar-plasma/releases), then:
 
 ```bash
-sudo apt install ./crossbar-kwin_*.deb
+sudo apt install ./crossbar-plasma_*.deb
 ```
 
 Log out, choose **Plasma CrossBar (Wayland)** on the login screen, and log in.
@@ -92,7 +93,7 @@ KWin.
 To remove CrossBar completely, log in to a stock session first, then:
 
 ```bash
-sudo apt remove crossbar-kwin
+sudo apt remove crossbar-plasma
 ```
 
 and remove the CrossBar Pager from your panel.
@@ -103,8 +104,8 @@ If your login manager does not list the CrossBar session, or you want CrossBar
 for all Plasma logins of your user, including "Plasma (Wayland)":
 
 ```bash
-crossbar-enable      # then log out and back in
-crossbar-disable     # to undo
+crossbar enable      # then log out and back in
+crossbar disable     # to undo
 ```
 
 Use this only if you do not want the login screen to choose between CrossBar
@@ -112,15 +113,15 @@ and stock.
 
 ## Troubleshooting
 
-`crossbar-status` shows whether the running compositor is CrossBar, which
+`crossbar status` shows whether the running compositor is CrossBar, which
 session you are in, and whether the always-on mode is enabled.
 
 If a login fails, pick **Plasma (Wayland)** on the login screen. If you used
 the always-on mode, switch to a text console (Ctrl+Alt+F3), run
-`crossbar-disable`, and log in again.
+`crossbar disable`, and log in again.
 
-Report problems at the project's [issue tracker](https://github.com/DeveloperBlue/kwin-crossbar/issues), including the
-output of `crossbar-status`.
+Report problems at the project's [issue tracker](https://github.com/DeveloperBlue/crossbar-plasma/issues), including the
+output of `crossbar status`.
 
 ## Contributing
 
