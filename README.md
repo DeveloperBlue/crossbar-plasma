@@ -70,8 +70,11 @@ update. Arch users can start from the
    add a column at the right end, add a desktop at the top or bottom of that
    column, or remove the desktop it shows.
 
-A fresh install behaves like an ordinary grid of desktops, except that every
-column remembers its own row. Nothing changes shape until you build a layout.
+At your first CrossBar login, your desktops are arranged into columns in
+order: each column holds as many desktops as your grid had rows, with its home
+row on top. With a single row nothing visibly changes. With more rows some
+desktops move to a different place, but they keep their numbers (Meta+F1 …)
+and names. Every column remembers its own row.
 
 ### Navigation
 
@@ -105,11 +108,12 @@ What CrossBar changes:
 Log out and choose **Plasma (Wayland)**. There is nothing to undo; the CrossBar
 session leaves no changes behind.
 
-Your layout stays saved. Stock KWin ignores it and shows the same desktops as
-a plain grid, so neighbours may differ. If you add or remove desktops while on
-stock, the saved CrossBar layout no longer matches and is discarded the next
-time you run CrossBar. The pager shows "Not a CrossBar session" under stock
-KWin.
+Your layout stays saved. Stock KWin ignores it and shows your desktops as a
+plain grid, in their usual order and with your own number of rows; CrossBar
+does not change either. If you add or remove desktops while on stock, the
+saved CrossBar layout no longer matches; the next time you run CrossBar it
+arranges your desktops into columns again, as on your first login. The pager
+shows "Not a CrossBar session" under stock KWin.
 
 To remove CrossBar completely, log in to a stock session first, then:
 

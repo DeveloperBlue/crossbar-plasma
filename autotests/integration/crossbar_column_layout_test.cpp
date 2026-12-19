@@ -17,6 +17,7 @@
 #include "window.h"
 #include "workspace.h"
 
+#include <KConfigGroup>
 #include <KWayland/Client/surface.h>
 
 #include <QDBusArgument>
@@ -79,6 +80,38 @@ bool vdmSetProperty(const QString &name, const QVariant &value)
     const QDBusMessage reply = QDBusConnection::sessionBus().call(msg);
     return reply.type() == QDBusMessage::ReplyMessage;
 }
+
+KConfigGroup desktopsConfig()
+{
+    return kwinApp()->config()->group(QStringLiteral("Desktops"));
+}
+
+QStringList toStringList(const QList<uint> &values)
+{
+    QStringList out;
+    for (uint value : values) {
+        out.append(QString::number(value));
+    }
+    return out;
+}
+
+// Saves the current desktops, overrides the given entries and loads the config again.
+void reloadDesktops(uint number, uint rows, const QList<uint> &heights = {}, const QList<uint> &homes = {})
+{
+    auto *vds = VirtualDesktopManager::self();
+    vds->save();
+    KConfigGroup group = desktopsConfig();
+    group.writeEntry("Number", number);
+    group.writeEntry("Rows", rows);
+    if (heights.isEmpty()) {
+        group.deleteEntry(QStringLiteral("ColumnHeights"));
+        group.deleteEntry(QStringLiteral("ColumnHomes"));
+    } else {
+        group.writeEntry(QStringLiteral("ColumnHeights"), toStringList(heights));
+        group.writeEntry(QStringLiteral("ColumnHomes"), toStringList(homes));
+    }
+    vds->load();
+}
 }
 
 class CrossbarColumnLayoutTest : public QObject
@@ -94,6 +127,12 @@ private Q_SLOTS:
     void coloredWindowsFollowDesktopSwitch();
     void clearColumnLayout();
     void dbusFixtureLayoutAndSwitch(); // Layer B: session-bus VirtualDesktopManager path
+
+    void loadPacksPlainGridIntoColumns();
+    void loadPacksSingleRowIntoOneColumnPerDesktop();
+    void loadKeepsSavedLayout();
+    void loadReplacesStaleLayout();
+    void columnLayoutKeepsRowsEntry();
 
 private:
     struct ClientWindow {
@@ -289,6 +328,82 @@ void CrossbarColumnLayoutTest::dbusFixtureLayoutAndSwitch()
     QVERIFY2(clear.isValid(), qPrintable(clear.error().message()));
     QVERIFY(vdmGetUIntList(QStringLiteral("columnHeights")).isEmpty());
     QVERIFY(vdmGetUIntList(QStringLiteral("columnHomes")).isEmpty());
+}
+
+void CrossbarColumnLayoutTest::loadPacksPlainGridIntoColumns()
+{
+    auto *vds = VirtualDesktopManager::self();
+    vds->setCount(5);
+    const auto desktops = vds->desktops();
+
+    reloadDesktops(5, 2);
+
+    // Desktop order is unchanged; columns take them in order, home on top.
+    QCOMPARE(vds->desktops(), desktops);
+    QCOMPARE(vds->columnHeights(), (QList<uint>{2, 2, 1}));
+    QCOMPARE(vds->columnHomes(), (QList<uint>{0, 0, 0}));
+    QCOMPARE(vds->rows(), 2u);
+    QCOMPARE(vds->grid().at(QPoint(0, 1)), desktops.at(1));
+    QCOMPARE(vds->grid().at(QPoint(1, 0)), desktops.at(2));
+    QCOMPARE(vds->grid().at(QPoint(2, 0)), desktops.at(4));
+
+    vds->save();
+    QCOMPARE(desktopsConfig().readEntry("Rows", 0), 2);
+}
+
+void CrossbarColumnLayoutTest::loadPacksSingleRowIntoOneColumnPerDesktop()
+{
+    auto *vds = VirtualDesktopManager::self();
+    vds->setCount(3);
+
+    reloadDesktops(3, 1);
+
+    QCOMPARE(vds->columnHeights(), (QList<uint>{1, 1, 1}));
+    QCOMPARE(vds->columnHomes(), (QList<uint>{0, 0, 0}));
+    QCOMPARE(vds->rows(), 1u);
+}
+
+void CrossbarColumnLayoutTest::loadKeepsSavedLayout()
+{
+    auto *vds = VirtualDesktopManager::self();
+    vds->setCount(6);
+
+    reloadDesktops(6, 2, kHeights, kHomes);
+
+    QCOMPARE(vds->columnHeights(), kHeights);
+    QCOMPARE(vds->columnHomes(), kHomes);
+    QCOMPARE(vds->rows(), 3u);
+}
+
+void CrossbarColumnLayoutTest::loadReplacesStaleLayout()
+{
+    auto *vds = VirtualDesktopManager::self();
+    vds->setCount(4);
+
+    // Saved for three desktops, e.g. before a desktop was added in a stock session
+    reloadDesktops(4, 2, {1, 2}, {0, 1});
+
+    QCOMPARE(vds->columnHeights(), (QList<uint>{2, 2}));
+    QCOMPARE(vds->columnHomes(), (QList<uint>{0, 0}));
+}
+
+void CrossbarColumnLayoutTest::columnLayoutKeepsRowsEntry()
+{
+    auto *vds = VirtualDesktopManager::self();
+    vds->setCount(6);
+    reloadDesktops(6, 2);
+
+    // The fixture grid is three rows tall; stock's Rows entry stays 2.
+    vds->setColumnLayout(kHeights, kHomes);
+    QCOMPARE(vds->rows(), 3u);
+    QCOMPARE(vdmGetProperty(QStringLiteral("rows")).toUInt(), 3u);
+    QCOMPARE(desktopsConfig().readEntry("Rows", 0), 2);
+
+    // Without a column layout the plain grid uses stock's rows again.
+    vds->setColumnLayout({}, {});
+    QCOMPARE(vds->rows(), 2u);
+    QCOMPARE(vds->grid().height(), 2);
+    QCOMPARE(desktopsConfig().readEntry("Rows", 0), 2);
 }
 
 WAYLANDTEST_MAIN(CrossbarColumnLayoutTest)

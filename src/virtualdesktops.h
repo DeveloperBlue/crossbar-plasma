@@ -182,7 +182,8 @@ public:
     uint count() const;
 
     /**
-     * @returns the number of rows the layout has.
+     * @returns the number of rows the layout has. With a column layout this is the
+     * height of the column grid, not the saved plain-grid row count.
      * @see setRows
      * @see rowsChanged
      */
@@ -585,7 +586,7 @@ private:
     QList<uint> m_columnRows; ///< Last active row index per column
     QList<uint> m_columnHeights; ///< Irregular layout: desktops per column
     QList<uint> m_columnHomes; ///< Irregular layout: local home index per column
-    quint32 m_rows = 2;
+    quint32 m_rows = 2; ///< Plain-grid rows, the stock "Rows" setting; a column layout does not change it
     bool m_navigationWrapsAround;
     VirtualDesktopGrid m_grid;
     // TODO: QPointer

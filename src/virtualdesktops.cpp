@@ -697,7 +697,7 @@ void VirtualDesktopManager::setCount(uint count)
 
 uint VirtualDesktopManager::rows() const
 {
-    return m_rows;
+    return isColumnLayoutValid() ? uint(m_grid.height()) : m_rows;
 }
 
 void VirtualDesktopManager::setRows(uint rows)
@@ -854,12 +854,12 @@ void VirtualDesktopManager::updateLayout()
             maxBelow = std::max(maxBelow, m_columnHeights.at(i) - 1 - m_columnHomes.at(i));
         }
         columns = m_columnHeights.size();
-        m_rows = 1 + maxHome + maxBelow;
+        const int gridRows = int(1 + maxHome + maxBelow);
         const int spineY = int(maxHome);
 
         QList<QList<VirtualDesktop *>> cells;
-        cells.reserve(int(m_rows));
-        for (int y = 0; y < int(m_rows); ++y) {
+        cells.reserve(gridRows);
+        for (int y = 0; y < gridRows; ++y) {
             cells.append(QList<VirtualDesktop *>(columns, nullptr));
         }
 
@@ -887,8 +887,8 @@ void VirtualDesktopManager::updateLayout()
         syncColumnRowFromDesktop(m_current);
     }
 
-    Q_EMIT layoutChanged(columns, m_rows);
-    Q_EMIT rowsChanged(m_rows);
+    Q_EMIT layoutChanged(columns, rows());
+    Q_EMIT rowsChanged(rows());
 }
 
 QList<uint> VirtualDesktopManager::columnRows() const
@@ -1051,6 +1051,21 @@ void VirtualDesktopManager::load()
             }
             m_columnHeights.append(height);
             m_columnHomes.append(home);
+        }
+    }
+
+    // No saved column layout, or one that no longer fits the desktops: pack the
+    // desktops in order into columns of m_rows, home on top, as the settings page
+    // does. The desktop order and the Rows entry stay as stock KWin left them.
+    if (!isColumnLayoutValid()) {
+        m_columnHeights.clear();
+        m_columnHomes.clear();
+        m_columnRows.clear();
+        for (uint remaining = count(); remaining > 0;) {
+            const uint height = std::min(m_rows, remaining);
+            m_columnHeights.append(height);
+            m_columnHomes.append(0);
+            remaining -= height;
         }
     }
 
