@@ -1,14 +1,16 @@
 # CrossBar verification plan
 
-Build → feature checks → publish. CrossBar Pager and Virtual Desktops KCM
-UI are **not** in CI.
+Build → feature checks → package test → publish. The Virtual Desktops page
+is loaded and screenshotted in CI; the CrossBar Pager, the login screen and
+the Slide animation are checked by hand once per Plasma series.
 
 ## Pipeline
 
 ```text
-1. Build          compile + DESTDIR install smoke (ci.yml)
+1. Build          compile + DESTDIR install smoke + .deb (ci.yml)
 2. Feature tests  Layers A+B in CI (same autotest binary)
-3. Publish        tag cb-*
+3. Package test   Layer P: install the .deb in a fresh container and test it (ci.yml)
+4. Publish        tag cb-*
 ```
 
 ## Fixture: 1-2-2-1
@@ -51,9 +53,34 @@ Optional live-session script (not required for `cb-*`):
 packaging/scripts/smoke-crossbar-dbus.sh
 ```
 
+## Layer P: Package test (CI)
+
+[`packaging/scripts/test-package.sh`](../packaging/scripts/test-package.sh)
+installs the `.deb` from the build job into a fresh container of the same
+Ubuntu release, then:
+
+1. Install: `apt` resolves the dependencies; the `Depends` pin, the
+   `/usr/bin/crossbar` link, the session entry and the pager metadata are right.
+2. Compositor: the installed `kwin_wayland --virtual` starts and loads
+   `/opt/crossbar`'s `libkwin`, not the stock one.
+3. Core features: `smoke-crossbar-dbus.sh`, then the fixture walked through
+   the real shortcut slots (`slotSwitchDesktopUp/Down/Left/Right`, run as KWin
+   scripts) with the expected desktop after each step, then the per-output
+   D-Bus calls.
+4. Settings page: `kcmshell6` loads CrossBar's Virtual Desktops page from
+   `/opt/crossbar` with no QML errors; screenshots with the fixture
+   (`kcm-1-2-2-1.png`) and without (`kcm-default.png`) through Qt's VNC
+   platform plugin.
+5. Session launcher: `crossbar-session` writes its per-login override with
+   `/opt/crossbar` paths, starts Plasma with `CROSSBAR_SESSION=1` and removes
+   the override at exit (Plasma and the D-Bus wrapper are stubbed).
+
+Results, logs and screenshots are in the `package-test-<row>` artifact. Design:
+[PLAN_PACKAGE_TEST.md](PLAN_PACKAGE_TEST.md).
+
 ## Layer C: Visual gate (optional, not CI)
 
-Human checklist only — not required when A+B are green:
+Human checklist only — not required when A, B and P are green:
 
 ```bash
 packaging/scripts/verify-crossbar-visual.sh
@@ -62,4 +89,6 @@ packaging/scripts/verify-crossbar-visual.sh
 ## Notes
 
 - DESTDIR install smoke in `ci.yml` stays separate (packaging layout).
-- Pager / KCM UI are out of scope for automated gates.
+- Still manual, once per Plasma series: logging in through the display
+  manager, System Settings inside a real session, the pager in a panel, and
+  the Slide animation.

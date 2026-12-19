@@ -1,0 +1,250 @@
+#!/usr/bin/env bash
+# Install a CrossBar .deb in a disposable Ubuntu container and test the installed
+# result: install, compositor, navigation and D-Bus, settings page (with
+# screenshots), and the session launcher. See docs/PLAN_PACKAGE_TEST.md.
+#
+# Usage (as root, in a throwaway container):
+#   docker run --rm -v "$PWD":/src ubuntu:26.04 \
+#     /src/packaging/scripts/test-package.sh /src/dist/crossbar-plasma_*.deb /src/package-test-out
+#
+# It changes system files (dpkg diversions, stubs), so it refuses to run outside
+# a container unless CROSSBAR_TEST_DISPOSABLE=1 is set.
+set -euo pipefail
+
+if [[ $# -lt 1 || $# -gt 2 ]]; then
+  echo "usage: $0 CROSSBAR.deb [OUT_DIR]" >&2
+  exit 2
+fi
+if [[ ! -f /.dockerenv && "${CROSSBAR_TEST_DISPOSABLE:-0}" != "1" ]]; then
+  echo "test-package.sh changes system files; run it in a throwaway container" >&2
+  echo "(or set CROSSBAR_TEST_DISPOSABLE=1 if this machine is disposable)." >&2
+  exit 2
+fi
+if [[ $EUID -ne 0 ]]; then
+  echo "test-package.sh must run as root (it installs the package)" >&2
+  exit 2
+fi
+
+DEB="$(realpath "$1")"
+OUT="$(realpath -m "${2:-package-test-out}")"
+SCRIPTS="$(cd "$(dirname "$0")" && pwd)"
+PREFIX=/opt/crossbar
+PAGER_ID=com.michaelrooplall.crossbar.pager
+OUTPUT_NAME=Virtual-0
+VNC_PORT=5900
+SUMMARY="$OUT/summary.md"
+
+mkdir -p "$OUT"
+: >"$SUMMARY"
+
+STAGE=""
+stage() {
+  STAGE="$1"
+  echo
+  echo "=== $STAGE"
+  printf '\n### %s\n\n' "$STAGE" >>"$SUMMARY"
+}
+pass() {
+  echo "PASS: $*"
+  echo "- PASS: $*" >>"$SUMMARY"
+}
+fail() {
+  echo "FAIL: $*" >&2
+  echo "- **FAIL: $***" >>"$SUMMARY"
+  exit 1
+}
+check() { # check "description" command...
+  local what="$1"
+  shift
+  if "$@"; then pass "$what"; else fail "$what"; fi
+}
+# Run a Python checker and copy its PASS/FAIL lines into the summary.
+py_check() {
+  local status=0
+  python3 "$SCRIPTS/test-package-dbus.py" "$@" >"$OUT/py.out" 2>&1 || status=$?
+  cat "$OUT/py.out"
+  sed -n 's/^PASS: \(.*\)/- PASS: \1/p; s/^FAIL: \(.*\)/- **FAIL: \1**/p' "$OUT/py.out" >>"$SUMMARY"
+  [[ $status -eq 0 ]] || fail "$STAGE: $1 checks failed (see above)"
+}
+
+KWIN_PID=""
+KCM_PID=""
+cleanup() {
+  [[ -n "$KCM_PID" ]] && kill "$KCM_PID" 2>/dev/null || true
+  [[ -n "$KWIN_PID" ]] && kill "$KWIN_PID" 2>/dev/null || true
+  [[ -n "${DBUS_SESSION_BUS_PID:-}" ]] && kill "$DBUS_SESSION_BUS_PID" 2>/dev/null || true
+}
+trap cleanup EXIT
+
+# --------------------------------------------------------------------------
+stage "1. Install"
+
+export DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 LC_ALL=C.UTF-8
+echo "Installing $(basename "$DEB") (log: $OUT/apt.log)"
+{
+  apt-get update -y
+  # Default apt behaviour (with Recommends), as a user's "apt install ./x.deb".
+  apt-get install -y "$DEB"
+  # Test tools only: kcmshell6, dbus-daemon, python3-gi for the D-Bus checks.
+  apt-get install -y --no-install-recommends kde-cli-tools dbus python3 python3-gi
+} >"$OUT/apt.log" 2>&1 || fail "apt install of $(basename "$DEB") (see apt.log)"
+pass "apt installs $(basename "$DEB") and its dependencies"
+
+check "dpkg reports crossbar-plasma installed" \
+  test "$(dpkg-query -W -f='${Status}' crossbar-plasma)" = "install ok installed"
+DEPENDS="$(dpkg-query -W -f='${Depends}' crossbar-plasma)"
+check "Depends pins kwin-wayland to one Plasma series (epoch 4, >= and <<)" \
+  grep -qE 'kwin-wayland \(>= 4:[0-9.]+\).*kwin-wayland \(<< 4:[0-9.]+~\)' <<<"$DEPENDS"
+check "$PREFIX/bin/kwin_wayland is executable" test -x "$PREFIX/bin/kwin_wayland"
+check "/usr/bin/crossbar resolves to $PREFIX/bin/crossbar" \
+  test "$(readlink -f /usr/bin/crossbar)" = "$PREFIX/bin/crossbar"
+check "crossbar help exits 0" crossbar help >/dev/null
+SESSION_DESKTOP=/usr/share/wayland-sessions/plasma-crossbar.desktop
+check "session entry $SESSION_DESKTOP exists" test -f "$SESSION_DESKTOP"
+for key in Exec TryExec; do
+  target="$(sed -n "s/^$key=//p" "$SESSION_DESKTOP" | head -1)"
+  check "session entry $key=$target is executable" test -x "$target"
+done
+check "session environment script is installed" \
+  test -f /etc/xdg/plasma-workspace/env/crossbar-session.sh
+PAGER_META="/usr/share/plasma/plasmoids/$PAGER_ID/metadata.json"
+check "pager metadata resolves at $PAGER_META" test -f "$PAGER_META"
+check "pager Id is $PAGER_ID" \
+  test "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["KPlugin"]["Id"])' "$PAGER_META")" = "$PAGER_ID"
+
+# --------------------------------------------------------------------------
+stage "2. Installed compositor"
+
+export CROSSBAR_SESSION=1
+# shellcheck disable=SC1091
+. /etc/xdg/plasma-workspace/env/crossbar-session.sh
+XDG_RUNTIME_DIR="$(mktemp -d /tmp/xdg-runtime-XXXXXX)"
+export XDG_RUNTIME_DIR
+chmod 700 "$XDG_RUNTIME_DIR"
+eval "$(dbus-daemon --session --fork --print-address=1 --print-pid=1 |
+  { read -r addr; read -r pid; echo "export DBUS_SESSION_BUS_ADDRESS='$addr' DBUS_SESSION_BUS_PID=$pid"; })"
+
+# console.log from the navigation scripts is the "step done" marker.
+QT_LOGGING_RULES="js.debug=true" "$PREFIX/bin/kwin_wayland" --virtual --no-lockscreen \
+  --width 1280 --height 800 >"$OUT/kwin.log" 2>&1 &
+KWIN_PID=$!
+py_check wait
+check "kwin_wayland still running" kill -0 "$KWIN_PID"
+check "kwin_wayland loaded $PREFIX's libkwin" \
+  grep -qE " $PREFIX/lib/[^ ]*libkwin\.so" "/proc/$KWIN_PID/maps"
+check "kwin_wayland did not load stock libkwin" \
+  bash -c "! grep -qE ' /usr/lib/[^ ]*libkwin\.so' /proc/$KWIN_PID/maps"
+
+# --------------------------------------------------------------------------
+stage "3. Core features"
+
+if KEEP_LAYOUT=1 "$SCRIPTS/smoke-crossbar-dbus.sh" >"$OUT/smoke.log" 2>&1; then
+  pass "smoke-crossbar-dbus.sh: 1-2-2-1 layout applied, switched through all 6 desktops"
+else
+  cat "$OUT/smoke.log"
+  fail "smoke-crossbar-dbus.sh (see smoke.log)"
+fi
+py_check navigation "$OUT/kwin.log"
+py_check per-output "$OUTPUT_NAME"
+
+# --------------------------------------------------------------------------
+stage "4. Settings page"
+
+screenshot() { # screenshot NAME
+  local file="$OUT/$1.png" colors
+  python3 "$SCRIPTS/vnc-screenshot.py" "$file" "$VNC_PORT" 3 >"$OUT/vnc.out" 2>&1 ||
+    { cat "$OUT/vnc.out"; fail "screenshot $1.png"; }
+  colors="$(sed -n 's/.*colors=\([0-9]*\).*/\1/p' "$OUT/vnc.out")"
+  pass "screenshot $1.png ($colors colours)"
+  if [[ "${colors:-0}" -le 1 ]]; then
+    echo "WARN: $1.png is a single colour; the page may not have drawn"
+    echo "- WARN: $1.png is a single colour; the page may not have drawn" >>"$SUMMARY"
+  fi
+}
+
+py_check set-layout 1,2,2,1 0,1,0,0
+QT_QPA_PLATFORM="vnc:size=1100x760,port=$VNC_PORT" kcmshell6 kcm_kwin_virtualdesktops \
+  >"$OUT/kcmshell6.log" 2>&1 &
+KCM_PID=$!
+for _ in $(seq 1 60); do
+  (exec 3<>"/dev/tcp/127.0.0.1/$VNC_PORT") 2>/dev/null && break
+  sleep 0.5
+done
+sleep 8 # let the page load its data over D-Bus and draw
+check "kcmshell6 kcm_kwin_virtualdesktops is running" kill -0 "$KCM_PID"
+awk '/kcm_kwin_virtualdesktops\.so/ {print $6}' "/proc/$KCM_PID/maps" | sort -u >"$OUT/kcm-plugin.txt"
+check "settings page loaded from $PREFIX" grep -q "^$PREFIX/" "$OUT/kcm-plugin.txt"
+check "stock settings page not loaded" bash -c "! grep -q '^/usr/' '$OUT/kcm-plugin.txt'"
+screenshot kcm-1-2-2-1
+py_check set-layout "" ""
+sleep 3
+screenshot kcm-default
+
+QML_ERRORS='TypeError|ReferenceError|is not a type|is not installed|Cannot assign|Unable to assign|failed to load component|Error loading QML'
+if grep -E "$QML_ERRORS" "$OUT/kcmshell6.log" >"$OUT/qml-errors.txt"; then
+  cat "$OUT/qml-errors.txt"
+  fail "settings page has QML errors (see qml-errors.txt)"
+fi
+pass "settings page has no QML errors"
+LOOPS="$(grep -c 'Binding loop detected' "$OUT/kcmshell6.log" || true)"
+if [[ "$LOOPS" -gt 0 ]]; then
+  echo "- Note: $LOOPS QML binding loop warnings (known, main.qml lines 223 and 375)" >>"$SUMMARY"
+fi
+kill "$KCM_PID" 2>/dev/null || true
+KCM_PID=""
+
+# --------------------------------------------------------------------------
+stage "5. Session launcher"
+
+STARTPLASMA=/usr/bin/startplasma-wayland
+DBUS_RUN=/usr/lib/x86_64-linux-gnu/libexec/plasma-dbus-run-session-if-needed
+DROPIN="$XDG_RUNTIME_DIR/systemd/user/plasma-kwin_wayland.service.d/crossbar-session.conf"
+STUBS="$(mktemp -d)"
+STUBBED=()
+stub() { # stub PATH CONTENT: divert PATH and replace it with a script
+  local path="$1"
+  if [[ -e "$path" ]]; then
+    dpkg-divert --local --rename --divert "$path.crossbar-test" --add "$path" >/dev/null
+    STUBBED+=("$path")
+  fi
+  printf '#!/bin/sh\n%s\n' "$2" >"$path"
+  chmod 0755 "$path"
+}
+unstub() {
+  local path
+  for path in "${STUBBED[@]}"; do
+    rm -f "$path"
+    dpkg-divert --local --rename --divert "$path.crossbar-test" --remove "$path" >/dev/null
+  done
+}
+
+stub "$DBUS_RUN" 'exec "$@"'
+stub "$STARTPLASMA" "cp \"$DROPIN\" \"$OUT/session-override.conf\"; env | sort >\"$OUT/session-env.txt\""
+printf '#!/bin/sh\necho "$*" >>"%s"\n' "$OUT/systemctl.log" >"$STUBS/systemctl"
+chmod 0755 "$STUBS/systemctl"
+: >"$OUT/systemctl.log"
+rm -f "$OUT/session-override.conf" "$OUT/session-env.txt"
+
+status=0
+env -u CROSSBAR_SESSION -u CROSSBAR_PREFIX PATH="$STUBS:$PATH" \
+  "$PREFIX/libexec/crossbar-session" >"$OUT/session.log" 2>&1 || status=$?
+unstub
+check "crossbar-session exits 0" test "$status" -eq 0
+check "crossbar-session wrote the per-login override before starting Plasma" \
+  test -s "$OUT/session-override.conf"
+for key in PATH LD_LIBRARY_PATH QT_PLUGIN_PATH QML_IMPORT_PATH QML2_IMPORT_PATH XDG_DATA_DIRS; do
+  value="$(sed -n "s/^Environment=$key=//p" "$OUT/session-override.conf")"
+  first="${value%%:*}"
+  check "override $key starts with an existing $PREFIX path ($first)" \
+    bash -c "[[ '$first' == $PREFIX/* && -d '$first' ]]"
+done
+check "Plasma was started with CROSSBAR_SESSION=1" grep -qx 'CROSSBAR_SESSION=1' "$OUT/session-env.txt"
+check "Plasma was started with CROSSBAR_PREFIX=$PREFIX" \
+  grep -qx "CROSSBAR_PREFIX=$PREFIX" "$OUT/session-env.txt"
+check "override removed after the session ends" test ! -e "$DROPIN"
+check "systemctl --user daemon-reload ran at start and at exit" \
+  test "$(grep -c -- '--user daemon-reload' "$OUT/systemctl.log")" -ge 2
+
+echo
+echo "All package tests passed. Results: $OUT"
+printf '\nAll package tests passed.\n' >>"$SUMMARY"

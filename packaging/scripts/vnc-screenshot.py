@@ -106,7 +106,8 @@ def main():
     settle = float(sys.argv[3]) if len(sys.argv) > 3 else 3.0
     width, height, rows = grab(port, settle)
     write_png(out, width, height, rows)
-    print(f"wrote {out} ({width}x{height})")
+    colors = {row[i : i + 3] for row in rows[::4] for i in range(0, len(row), 12)}
+    print(f"wrote {out} ({width}x{height}, colors={len(colors)})")
 
 
 if __name__ == "__main__":
