@@ -163,6 +163,13 @@ PlasmoidItem {
         return Number(desk.position) + 1;
     }
 
+    // Tooltip and accessible name: the desktop's name, or "Desktop N" when unnamed
+    function desktopLabel(desk) {
+        if (!desk)
+            return "";
+        return desk.name || ("Desktop " + desktopNumber(desk));
+    }
+
     // Grid rows that actually have a desktop in this column (top → bottom).
     function validRowsForColumn(column) {
         var out = [];
@@ -415,6 +422,9 @@ PlasmoidItem {
 
     compactRepresentation: Item {
         id: compact
+
+        Accessible.role: Accessible.Grouping
+        Accessible.name: "CrossBar Pager"
 
         // Track which output this panel sits on (matches KWin LogicalOutput::name)
         Binding {
@@ -685,12 +695,18 @@ PlasmoidItem {
                                     cursorShape: page.desk ? Qt.PointingHandCursor : Qt.ArrowCursor
                                     onClicked: root.activateDesktop(page.desk)
 
+                                    // Empty grid slots are not desktops; keep them out of the tree
+                                    Accessible.ignored: !page.desk
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: root.desktopLabel(page.desk)
+                                    Accessible.checkable: true
+                                    Accessible.checked: page.isCurrent
+                                    Accessible.onPressAction: root.activateDesktop(page.desk)
+
                                     QQC2.ToolTip.visible: containsMouse
                                                           && Plasmoid.configuration.showDesktopTooltips
                                                           && !!page.desk
-                                    QQC2.ToolTip.text: page.desk
-                                        ? (page.desk.name || ("Desktop " + root.desktopNumber(page.desk)))
-                                        : ""
+                                    QQC2.ToolTip.text: root.desktopLabel(page.desk)
                                     QQC2.ToolTip.delay: 400
                                 }
                             }
