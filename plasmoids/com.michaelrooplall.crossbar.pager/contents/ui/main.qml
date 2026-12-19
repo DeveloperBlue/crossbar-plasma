@@ -8,7 +8,10 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import QtQuick.Window
 
+import org.kde.kcmutils as KCMUtils
 import org.kde.kirigami as Kirigami
+import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.extras as PlasmaExtras
 import org.kde.plasma.plasmoid
 import org.kde.plasma.plasma5support as Plasma5Support
 import org.kde.taskmanager as TaskManager
@@ -34,6 +37,10 @@ PlasmoidItem {
     property var desktopList: []
     // Row-major grid matching KWin: grid[row][column] -> desk or null
     property var desktopGrid: []
+
+    // Column under the pointer, and the desktop it showed when the context menu opened
+    property int hoveredColumn: -1
+    property var menuDesk: null
 
     readonly property int columnCount: {
         if (columnHeights && columnHeights.length)
@@ -268,8 +275,86 @@ PlasmoidItem {
         }
     }
 
+    // Layout edits print the new state, like a poll
+    Plasma5Support.DataSource {
+        id: editor
+        engine: "executable"
+        onNewData: function (sourceName, data) {
+            var out = data["stdout"] ? String(data["stdout"]).trim() : "";
+            disconnectSource(sourceName);
+            try {
+                var obj = JSON.parse(out);
+                if (obj.error)
+                    console.warn("CrossBar pager: layout edit failed:", obj.error);
+                root.applyPayload(obj);
+            } catch (e) {
+                console.warn("CrossBar pager: layout edit failed", e, out);
+            }
+        }
+    }
+
     function poll() {
         reader.connectSource("/usr/bin/python3 " + helperPath);
+    }
+
+    // command: add-column, add-above, add-below or remove (see kwin-desktops.py)
+    function editLayout(command, deskId) {
+        var cmd = "/usr/bin/python3 " + helperPath + " " + command;
+        if (deskId)
+            cmd += " '" + String(deskId).replace(/'/g, "") + "'";
+        editor.connectSource(cmd);
+    }
+
+    Connections {
+        target: Plasmoid
+        function onContextualActionsAboutToShow() {
+            var column = root.hoveredColumn;
+            root.menuDesk = column >= 0 ? root.desktopAt(column, root.rememberedRow(column)) : null;
+        }
+    }
+
+    Plasmoid.contextualActions: [
+        PlasmaCore.Action {
+            id: addDesktopAction
+            text: "Add Virtual Desktop"
+            icon.name: "list-add"
+            enabled: !root.notCrossbarSession && root.columnCount > 0
+        },
+        PlasmaCore.Action {
+            text: "Remove Virtual Desktop"
+            icon.name: "list-remove"
+            enabled: !root.notCrossbarSession && !!root.menuDesk && root.desktopList.length > 1
+            onTriggered: root.editLayout("remove", root.menuDesk.id)
+        },
+        PlasmaCore.Action {
+            text: "Configure Virtual Desktops"
+            icon.name: "configure"
+            onTriggered: KCMUtils.KCMLauncher.openSystemSettings("kcm_kwin_virtualdesktops")
+        }
+    ]
+
+    // Submenu of "Add Virtual Desktop". Nothing is inserted between desktops:
+    // a new column goes to the right end, rows to the top or bottom of the column.
+    PlasmaExtras.Menu {
+        visualParent: addDesktopAction
+
+        PlasmaExtras.MenuItem {
+            text: "New Column"
+            icon: "go-next"
+            onClicked: root.editLayout("add-column", "")
+        }
+        PlasmaExtras.MenuItem {
+            text: "Row Above"
+            icon: "go-up"
+            enabled: !!root.menuDesk
+            onClicked: root.editLayout("add-above", root.menuDesk.id)
+        }
+        PlasmaExtras.MenuItem {
+            text: "Row Below"
+            icon: "go-down"
+            enabled: !!root.menuDesk
+            onClicked: root.editLayout("add-below", root.menuDesk.id)
+        }
     }
 
     function currentColumn() {
@@ -412,6 +497,15 @@ PlasmoidItem {
                     width: compact.colW
                     height: parent.height
                     clip: true
+
+                    HoverHandler {
+                        onHoveredChanged: {
+                            if (hovered)
+                                root.hoveredColumn = col.colIndex;
+                            else if (root.hoveredColumn === col.colIndex)
+                                root.hoveredColumn = -1;
+                        }
+                    }
 
                     // Scroll: preview other row, or switch if this is the active column
                     WheelHandler {

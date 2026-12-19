@@ -66,7 +66,9 @@ update. Arch users can start from the
    layout: add or remove columns, add desktops above or below, and choose each
    column's home row.
 2. Optionally add the **CrossBar Pager** to a panel (Add Widgets → CrossBar
-   Pager) in place of the stock Pager.
+   Pager) in place of the stock Pager. Right-click a column in the pager to
+   add a column at the right end, add a desktop at the top or bottom of that
+   column, or remove the desktop it shows.
 
 A fresh install behaves like an ordinary grid of desktops, except that every
 column remembers its own row. Nothing changes shape until you build a layout.
