@@ -203,7 +203,7 @@ Not done: needs a real Kubuntu 26.04 install or VM.
 
 ### Step 6
 
-Prepared on branch `crossbar-release-matrix` (off `crossbar`, not merged):
+Done on feature branch `crossbar-release-matrix`, merged into `crossbar` by pull request:
 `ci.yml` takes the image and ref as inputs and builds and package-tests the
 `.deb`, `release-ubuntu.yml` runs CI per row and publishes those tested files
 as one release with both packages, and README and BUILDING describe both
