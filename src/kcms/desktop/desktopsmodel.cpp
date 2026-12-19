@@ -32,6 +32,43 @@ static const QString s_virtualDesktopsInterface(QStringLiteral("org.kde.KWin.Vir
 static const QString s_virtDesktopsPath(QStringLiteral("/VirtualDesktopManager"));
 static const QString s_fdoPropertiesInterface(QStringLiteral("org.freedesktop.DBus.Properties"));
 
+// Column lists arrive from D-Bus as a QDBusArgument (or wrapped in a QDBusVariant), not a QVariantList.
+static QList<int> intListFromDBus(const QVariant &variant)
+{
+    QList<int> out;
+    QVariant value = variant;
+    if (value.userType() == qMetaTypeId<QDBusVariant>()) {
+        value = value.value<QDBusVariant>().variant();
+    }
+    if (value.userType() == qMetaTypeId<QDBusArgument>()) {
+        const QDBusArgument argument = value.value<QDBusArgument>();
+        argument.beginArray();
+        while (!argument.atEnd()) {
+            uint entry = 0;
+            argument >> entry;
+            out.append(int(entry));
+        }
+        argument.endArray();
+        return out;
+    }
+    if (value.canConvert<QList<uint>>()) {
+        const QList<uint> values = value.value<QList<uint>>();
+        out.reserve(values.size());
+        for (uint entry : values) {
+            out.append(int(entry));
+        }
+        return out;
+    }
+    if (value.canConvert<QVariantList>()) {
+        const QVariantList values = value.toList();
+        out.reserve(values.size());
+        for (const QVariant &entry : values) {
+            out.append(entry.toUInt());
+        }
+    }
+    return out;
+}
+
 DesktopsModel::DesktopsModel(QObject *parent)
     : QAbstractListModel(parent)
     , m_userModified(false)
@@ -852,48 +889,14 @@ void DesktopsModel::getAllAndConnect(const QDBusMessage &msg)
         newServerSideNames[d.id] = d.name;
     }
 
-    auto toIntList = [](const QVariant &variant) {
-        QList<int> out;
-        QVariant value = variant;
-        if (value.userType() == qMetaTypeId<QDBusVariant>()) {
-            value = value.value<QDBusVariant>().variant();
-        }
-        if (value.userType() == qMetaTypeId<QDBusArgument>()) {
-            const QDBusArgument argument = value.value<QDBusArgument>();
-            argument.beginArray();
-            while (!argument.atEnd()) {
-                uint entry = 0;
-                argument >> entry;
-                out.append(int(entry));
-            }
-            argument.endArray();
-            return out;
-        }
-        if (value.canConvert<QList<uint>>()) {
-            const QList<uint> values = value.value<QList<uint>>();
-            out.reserve(values.size());
-            for (uint entry : values) {
-                out.append(int(entry));
-            }
-            return out;
-        }
-        if (value.canConvert<QVariantList>()) {
-            const QVariantList values = value.toList();
-            out.reserve(values.size());
-            for (const QVariant &entry : values) {
-                out.append(entry.toUInt());
-            }
-        }
-        return out;
-    };
     const bool supportsColumns = data.contains(QStringLiteral("columnHeights"));
     if (m_supportsColumnLayout != supportsColumns) {
         m_supportsColumnLayout = supportsColumns;
         Q_EMIT supportsColumnLayoutChanged();
     }
 
-    QList<int> newServerSideHeights = toIntList(data.value(QStringLiteral("columnHeights")));
-    QList<int> newServerSideHomes = toIntList(data.value(QStringLiteral("columnHomes")));
+    QList<int> newServerSideHeights = intListFromDBus(data.value(QStringLiteral("columnHeights")));
+    QList<int> newServerSideHomes = intListFromDBus(data.value(QStringLiteral("columnHomes")));
     if (newServerSideHeights.size() != newServerSideHomes.size()) {
         newServerSideHeights.clear();
         newServerSideHomes.clear();
@@ -1120,14 +1123,8 @@ void DesktopsModel::desktopColumnLayoutChanged()
             return;
         }
         const QVariantMap data = reply.value();
-        QList<int> heights;
-        QList<int> homes;
-        for (const QVariant &v : data.value(QStringLiteral("columnHeights")).toList()) {
-            heights.append(v.toInt());
-        }
-        for (const QVariant &v : data.value(QStringLiteral("columnHomes")).toList()) {
-            homes.append(v.toInt());
-        }
+        QList<int> heights = intListFromDBus(data.value(QStringLiteral("columnHeights")));
+        QList<int> homes = intListFromDBus(data.value(QStringLiteral("columnHomes")));
         if (heights.size() != homes.size()) {
             heights.clear();
             homes.clear();
@@ -1183,10 +1180,15 @@ void DesktopsModel::updateModifiedState(bool server)
         }
     }
 
+    // With a column layout KWin derives the row count from the columns, so only the layout is compared.
     if (m_desktops == m_serverSideDesktops
         && m_names == m_serverSideNames
-        && m_rows == m_serverSideRows
+        && (hasColumnLayout() || m_rows == m_serverSideRows)
         && layoutMatchesServer()) {
+        if (m_rows != m_serverSideRows) {
+            m_rows = m_serverSideRows;
+            Q_EMIT rowsChanged();
+        }
         m_userModified = false;
         Q_EMIT userModifiedChanged();
 
