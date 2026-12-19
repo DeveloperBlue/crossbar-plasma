@@ -569,7 +569,9 @@ KCM.AbstractKCM {
                                                     : Kirigami.Theme.disabledTextColor
 
                                                 function maybeAppear() {
-                                                    if (appearStarted || !deskId)
+                                                    // Qt.callLater can fire after a layout change destroyed this
+                                                    // delegate, when ids no longer resolve.
+                                                    if (appearStarted || !deskId || !layoutScroll)
                                                         return;
                                                     if (!layoutScroll.consumePanelAdded(deskId))
                                                         return;
