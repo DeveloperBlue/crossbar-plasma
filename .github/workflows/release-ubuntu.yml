@@ -1,0 +1,109 @@
+name: Release (Ubuntu 26.10)
+
+on:
+  push:
+    tags:
+      - 'cb-*'
+  # Manual runs build and upload the .deb artifact; only tags publish a Release.
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+  PREFIX: /opt/crossbar
+  BUILD_DIR: ${{ github.workspace }}/build-ic
+  OUT_DIR: ${{ github.workspace }}/dist
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
+  package-ubuntu-2610:
+    name: Package .deb (Ubuntu 26.10)
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    container:
+      image: ubuntu:26.10
+    steps:
+      - name: Install git
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -y
+          apt-get install -y --no-install-recommends git ca-certificates curl
+
+      - name: Checkout KWin fork
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: git safe.directory
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Install build dependencies
+        run: |
+          chmod +x packaging/scripts/*.sh
+          packaging/scripts/install-build-deps-ubuntu.sh
+
+      - name: ccache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-ubuntu2610-release-${{ github.sha }}
+          restore-keys: |
+            ccache-ubuntu2610-
+
+      - name: Build
+        env:
+          CMAKE_EXTRA_ARGS: -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache
+        run: packaging/scripts/build.sh
+
+      - name: Build .deb
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          test -f plasmoids/com.michaelrooplall.crossbar.pager/metadata.json
+          packaging/scripts/build-deb.sh
+          ls -lah dist/
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: crossbar-plasma-ubuntu-2610
+          path: dist/*.deb
+          if-no-files-found: error
+
+      - name: Create GitHub Release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          name: CrossBar ${{ github.ref_name }}
+          generate_release_notes: true
+          body: |
+            ## Ubuntu 26.10 / Plasma 6.7
+
+            Install:
+
+            ```bash
+            sudo apt install ./crossbar-plasma_*.deb
+            ```
+
+            Then log out and pick **Plasma CrossBar (Wayland)** at the login screen.
+
+            Go back to stock KWin: log out and pick **Plasma (Wayland)**.
+            The CrossBar session writes nothing persistent.
+            Advanced (CrossBar in every login): `crossbar enable` / `crossbar disable`.
+
+            A fresh install behaves like a plain desktop grid with per-column
+            row memory. Build irregular columns in System Settings, Virtual Desktops.
+            Stock KWin ignores a saved CrossBar layout and re-flows the desktops
+            into a plain grid.
+
+            Includes the CrossBar Pager plasmoid (add it to a panel if you want it).
+            Other distributions: see docs/BUILDING.md.
+          files: dist/*.deb
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,39 @@
+# Maintainer: CrossBar packagers
+# Parallel install under /opt/crossbar (does not conflict with kwin).
+pkgname=crossbar-plasma
+pkgver=0.1.0
+_kwinver=6.7.5
+pkgrel=1
+pkgdesc="Crossbar-style virtual desktops for KDE Plasma"
+arch=('x86_64')
+url='https://github.com/DeveloperBlue/crossbar-plasma'
+license=('GPL-2.0-or-later')
+depends=("kwin>=${_kwinver}" 'plasma-workspace')
+makedepends=(
+  'cmake' 'extra-cmake-modules' 'ninja' 'git'
+  'qt6-base' 'qt6-declarative' 'qt6-tools' 'qt6-wayland'
+)
+source=("git+${url}.git#branch=crossbar")
+sha256sums=('SKIP')
+
+build() {
+  cd "${srcdir}/crossbar-plasma"
+  PREFIX=/opt/crossbar BUILD_DIR="${srcdir}/build" \
+    packaging/scripts/build.sh
+}
+
+package() {
+  cd "${srcdir}/crossbar-plasma"
+  DESTDIR="${pkgdir}" cmake --install "${srcdir}/build"
+  packaging/scripts/trim-prefix.sh "${pkgdir}/opt/crossbar"
+  install -Dm755 packaging/bin/crossbar "${pkgdir}/opt/crossbar/bin/crossbar"
+  install -Dm755 packaging/bin/crossbar-session \
+    "${pkgdir}/opt/crossbar/libexec/crossbar-session"
+  install -Dm644 packaging/sessions/plasma-crossbar.desktop \
+    "${pkgdir}/usr/share/wayland-sessions/plasma-crossbar.desktop"
+  install -Dm644 packaging/etc/crossbar-session.sh \
+    "${pkgdir}/etc/xdg/plasma-workspace/env/crossbar-session.sh"
+  install -Dm644 /dev/stdin "${pkgdir}/opt/crossbar/share/crossbar/VERSION" <<<"${pkgver}"
+  install -d "${pkgdir}/usr/bin"
+  ln -s /opt/crossbar/bin/crossbar "${pkgdir}/usr/bin/crossbar"
+}

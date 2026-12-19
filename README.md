@@ -1,50 +1,134 @@
-# KWin
+# CrossBar
 
-KWin is an easy to use, but flexible, compositor for Wayland on Linux. Its primary usage is in conjunction with a Desktop Shell (e.g. KDE Plasma Desktop). KWin is designed to go out of the way; users should not notice that they use a window manager at all. Nevertheless KWin provides a steep learning curve for advanced features, which are available, if they do not conflict with the primary mission. KWin does not have a dedicated targeted user group, but follows the targeted user group of the Desktop Shell using KWin as it's window manager.
+Crossbar-style virtual desktops for KDE Plasma.
 
-## KWin is not...
+CrossBar arranges your virtual desktops in independent columns, like the
+cross-bar menu on a game console: each column has its own height and remembers
+its own position. Move left or right to change column; move up or down to
+change desktop inside the column you are in. It is built on a fork of
+[KWin](https://invent.kde.org/plasma/kwin), Plasma's compositor.
 
- * a standalone Wayland compositor (c.f. labwc, sway) and does not provide any functionality belonging to a Desktop Shell.
- * a replacement for window managers designed for use with a specific Desktop Shell (e.g. GNOME Shell)
- * a minimalistic window manager
- * designed for use with network transparency, though it is possible (with e.g. waypipe).
+- **Irregular layouts.** Columns can have different heights, for example
+  1-2-2-1, and each column can start at a different row.
+- **Per-column memory.** Going back to a column returns you to the desktop you
+  last used there.
+- **Layout builder.** Design the layout in System Settings → Virtual Desktops.
+- **CrossBar Pager.** A panel widget that shows the columns and the apps on
+  each desktop.
+- **Safe to try.** It installs next to stock KWin. Pick it or stock Plasma at
+  the login screen, every time.
 
-# Contributing to KWin
+> **Status:** early release. Tested on Ubuntu 26.10 (Plasma 6.7.5) only.
 
-Please refer to the [contributing document](CONTRIBUTING.md) for everything you need to know to get started contributing to KWin.
+## Requirements
 
-# Contacting KWin development team
+- KDE Plasma 6.7 or newer, on Wayland (X11 is not supported).
+- Ubuntu / Kubuntu 26.10, amd64. Other distributions: see
+  [Building](docs/BUILDING.md).
 
- * mailing list: [kwin@kde.org](https://mail.kde.org/mailman/listinfo/kwin)
- * IRC: #kde-kwin on irc.libera.chat
- * Matrix: [#kwin:kde.org](https://go.kde.org/matrix/#/#kwin:kde.org)
+## Install
 
-# Support
-## Application Developer
-If you are an application developer having questions regarding windowing systems (either X11 or Wayland) please do not hesitate to contact us. Preferable through our mailing list. Ideally subscribe to the mailing list, so that your mail doesn't get stuck in the moderation queue.
+Download the latest `.deb` from [Releases](https://github.com/DeveloperBlue/crossbar-plasma/releases), then:
 
-## End user
-Please contact the support channels of your Linux distribution for user support. The KWin development team does not provide end user support.
+```bash
+sudo apt install ./crossbar-plasma_*.deb
+```
 
-# Reporting bugs
+Log out, choose **Plasma CrossBar (Wayland)** on the login screen, and log in.
+That's it. Your login screen remembers your last choice.
 
-Please use [KDE's bugtracker](https://bugs.kde.org) and report for [product KWin](https://bugs.kde.org/enter_bug.cgi?product=kwin).
+A PPA with automatic updates is planned. Until then, install a newer `.deb` to
+update. Arch users can start from the
+[`PKGBUILD`](packaging/arch/PKGBUILD).
 
-## Guidelines for new features
+## Using CrossBar
 
-A new Feature can only be added to KWin if:
+1. Open **System Settings → Workspace → Virtual Desktops** and build your
+   layout: add or remove columns, add desktops above or below, and choose each
+   column's home row.
+2. Optionally add the **CrossBar Pager** to a panel (Add Widgets → CrossBar
+   Pager) in place of the stock Pager.
 
- * it does not violate the primary missions as stated at the start of this document
- * it does not introduce instabilities
- * it is maintained, that is bugs are fixed in a timely manner (second next minor release) if it is not a corner case.
- * it works together with all existing features
- * it supports both single and multi screen
- * it adds a significant advantage
- * it is feature complete, that is supports at least all useful features from competitive implementations
- * it is not a special case for a small user group
- * it does not increase code complexity significantly
- * it does not affect KWin's license (GPLv2+)
+A fresh install behaves like an ordinary grid of desktops, except that every
+column remembers its own row. Nothing changes shape until you build a layout.
 
-All new added features are under probation, that is if any of the non-functional requirements as listed above do not hold true in the next two feature releases, the added feature will be removed again.
+### Navigation
 
-The same non functional requirements hold true for any kind of plugins (effects, scripts, etc.). It is suggested to use scripted plugins and distribute them separately.
+These are KWin's usual gestures and shortcuts. You can rebind shortcuts under
+**System Settings → Keyboard → Shortcuts → KWin**.
+
+| Input | Action |
+|---|---|
+| Touchpad: 3 or 4 fingers left / right | Desktop to the right / left |
+| Touchpad: 3 fingers up / down | Desktop below / above |
+| Touchpad: 4 fingers up / down | Overview / Grid View |
+| Touchscreen: 3 fingers left / right | Desktop to the right / left |
+| Meta+Ctrl+arrows | Switch one desktop in that direction |
+| Meta+F1 … F4 (or Ctrl+F1 … F4) | Switch to desktop 1 … 4 |
+| Meta+Alt+scroll | Next / previous desktop |
+
+Swipes follow your fingers, so swiping left reveals the desktop on the right.
+Swipe past about a quarter of the distance to switch, or it springs back.
+
+What CrossBar changes:
+
+- **Left / right** goes to the desktop you last used in the target column, not
+  the same row you are leaving. If that column has no desktop at that row, the
+  nearest one in the column is used.
+- **Up / down** stays in the current column and skips empty cells.
+- At an edge nothing happens, unless **Navigation wraps around** is enabled in
+  the Virtual Desktops settings (off by default).
+
+## Going back to stock KWin
+
+Log out and choose **Plasma (Wayland)**. There is nothing to undo; the CrossBar
+session leaves no changes behind.
+
+Your layout stays saved. Stock KWin ignores it and shows the same desktops as
+a plain grid, so neighbours may differ. If you add or remove desktops while on
+stock, the saved CrossBar layout no longer matches and is discarded the next
+time you run CrossBar. The pager shows "Not a CrossBar session" under stock
+KWin.
+
+To remove CrossBar completely, log in to a stock session first, then:
+
+```bash
+sudo apt remove crossbar-plasma
+```
+
+and remove the CrossBar Pager from your panel.
+
+## Advanced: CrossBar in every login
+
+If your login manager does not list the CrossBar session, or you want CrossBar
+for all Plasma logins of your user, including "Plasma (Wayland)":
+
+```bash
+crossbar enable      # then log out and back in
+crossbar disable     # to undo
+```
+
+Use this only if you do not want the login screen to choose between CrossBar
+and stock.
+
+## Troubleshooting
+
+`crossbar status` shows whether the running compositor is CrossBar, which
+session you are in, and whether the always-on mode is enabled.
+
+If a login fails, pick **Plasma (Wayland)** on the login screen. If you used
+the always-on mode, switch to a text console (Ctrl+Alt+F3), run
+`crossbar disable`, and log in again.
+
+Report problems at the project's [issue tracker](https://github.com/DeveloperBlue/crossbar-plasma/issues), including the
+output of `crossbar status`.
+
+## Contributing
+
+- [Building from source, tests, and releases](docs/BUILDING.md)
+- [Distribution and release plans](RELEASES.md)
+- [Relationship with upstream KWin](docs/UPSTREAM.md)
+
+## License
+
+GPL-2.0-or-later, the same as KWin. See [`LICENSES/`](LICENSES/).

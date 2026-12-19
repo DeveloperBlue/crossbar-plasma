@@ -1,0 +1,24 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Mike"
+            }
+        ],
+        "Category": "Windows and Tasks",
+        "Description": "CrossBar pager: one-row virtual desktop strip; each column slides vertically to its remembered desktop",
+        "Icon": "user-desktop",
+        "Id": "com.michaelrooplall.crossbar.pager",
+        "License": "GPL-2.0-or-later",
+        "Name": "CrossBar Pager",
+        "Version": "0.6.2",
+        "Website": "https://github.com/DeveloperBlue/crossbar-plasma"
+    },
+    "X-Plasma-API": "declarativeappletscript",
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-MainScript": "ui/main.qml",
+    "X-Plasma-Provides": [
+        "org.kde.plasma.virtualdesktops"
+    ]
+}
