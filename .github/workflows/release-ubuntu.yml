@@ -2,7 +2,7 @@ name: Release (Ubuntu)
 
 # One release per cb-* tag, with one .deb per (Ubuntu, Plasma) row:
 #   Ubuntu 26.10 / Plasma 6.7      built from the tag itself (branch crossbar)
-#   Ubuntu 26.04 LTS / Plasma 6.6  built from tag plasma6.6/<tag> (branch crossbar-6.6)
+#   Ubuntu 26.04 LTS / Plasma 6.6  built from tag plasma6.6/<tag> (branch plasma-6.6)
 # Push plasma6.6/<tag> before <tag>. It does not match cb-* so it starts nothing itself.
 
 on:
@@ -15,7 +15,7 @@ on:
       lts-ref:
         description: Ref to build for Ubuntu 26.04 LTS / Plasma 6.6
         type: string
-        default: crossbar-6.6
+        default: plasma-6.6
 
 permissions:
   contents: write

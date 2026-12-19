@@ -12,7 +12,7 @@ table).
 
 ## Status
 
-Steps 1 to 3 and 6 are done on `crossbar-6.6`:
+Steps 1 to 3 and 6 are done on `plasma-6.6`:
 
 - `test-package.sh` (with `test-package-dbus.py`) passes every stage in a
   fresh `ubuntu:26.04` container against the 26.04 `.deb`, in about 7 minutes
@@ -60,7 +60,7 @@ container. This plan turns them into one script and one CI job.
   fresh container matters: the build container has every `-dev` package and
   would hide missing runtime dependencies.
 - Both branches use the same `ci.yml`, so `crossbar` tests on 26.10 and
-  `crossbar-6.6` on 26.04. The release workflow calls `ci.yml` per row and
+  `plasma-6.6` on 26.04. The release workflow calls `ci.yml` per row and
   publishes the `ci-deb-*` files, so a release ships exactly the `.deb` the
   package test installed; it does not build again.
 
@@ -215,7 +215,7 @@ under a minute. So about 5 minutes per row, added after the build.
 
 ## Steps
 
-1. Write `test-package.sh` on `crossbar-6.6` and run it locally with the
+1. Write `test-package.sh` on `plasma-6.6` and run it locally with the
    command above against the 26.04 `.deb` (the `crossbar-2604` container
    and `dist/` already have one). Iterate until every stage passes.
 2. Break it on purpose once per stage to see each one fail: install a `.deb`

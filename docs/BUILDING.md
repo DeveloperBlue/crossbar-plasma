@@ -11,7 +11,7 @@ Build from the branch for your release:
 | Branch | Based on | For |
 |---|---|---|
 | `crossbar` | KWin 6.7.5 | Ubuntu / Kubuntu 26.10 (Plasma 6.7) |
-| `crossbar-6.6` | KWin 6.6.7 | Ubuntu / Kubuntu 26.04 LTS (Plasma 6.6) |
+| `plasma-6.6` | KWin 6.6.7 | Ubuntu / Kubuntu 26.04 LTS (Plasma 6.6) |
 
 On Ubuntu / Kubuntu:
 
@@ -100,20 +100,20 @@ Details: [VERIFICATION_PLAN.md](VERIFICATION_PLAN.md).
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| [`ci.yml`](../.github/workflows/ci.yml) | manual, pull requests, called by release | Build, run the autotests, build the `.deb`, then install and test it in a fresh container (results and settings-page screenshots in the `package-test-*` artifact). Pull requests build on the branch's own Ubuntu release (`ubuntu:26.10` on `crossbar`, `ubuntu:26.04` on `crossbar-6.6`) |
-| [`release-ubuntu.yml`](../.github/workflows/release-ubuntu.yml) | tag `cb-*`, manual | For each row (26.10 / Plasma 6.7 from `crossbar`, 26.04 LTS / Plasma 6.6 from `crossbar-6.6`), runs CI (build, autotests, package test). Tags publish one GitHub Release with the exact `.deb` files the package test installed |
+| [`ci.yml`](../.github/workflows/ci.yml) | manual, pull requests, called by release | Build, run the autotests, build the `.deb`, then install and test it in a fresh container (results and settings-page screenshots in the `package-test-*` artifact). Pull requests build on the branch's own Ubuntu release (`ubuntu:26.10` on `crossbar`, `ubuntu:26.04` on `plasma-6.6`) |
+| [`release-ubuntu.yml`](../.github/workflows/release-ubuntu.yml) | tag `cb-*`, manual | For each row (26.10 / Plasma 6.7 from `crossbar`, 26.04 LTS / Plasma 6.6 from `plasma-6.6`), runs CI (build, autotests, package test). Tags publish one GitHub Release with the exact `.deb` files the package test installed |
 
 The release workflow lives on `crossbar` and builds both branches. Manual runs
 leave the tested `.deb` files as `ci-deb-*` artifacts without publishing; install
 those to try exactly what a release would ship. A manual run builds the 6.6 row from
-the `lts-ref` input (default: branch `crossbar-6.6`).
+the `lts-ref` input (default: branch `plasma-6.6`).
 
 ### Branches
 
 | Branch | KWin | Ubuntu | Role |
 |---|---|---|---|
 | `crossbar` | newest supported (6.7) | 26.10 | Development: new work lands here first |
-| `crossbar-6.6` | 6.6 | 26.04 LTS | Maintenance: gets finished changes from `crossbar` |
+| `plasma-6.6` | 6.6 | 26.04 LTS | Maintenance: gets finished changes from `crossbar` |
 
 Each branch is one pinned KWin release with the CrossBar commits on top. They
 never merge into each other, because that would bring in the other KWin
@@ -131,7 +131,7 @@ Remove a branch from the matrix when its Ubuntu release reaches end of support.
 
 ### Keeping the branches in sync
 
-Develop on `crossbar`, then cherry-pick each change onto `crossbar-6.6`. Files
+Develop on `crossbar`, then cherry-pick each change onto `plasma-6.6`. Files
 outside `src/` and `autotests/` (packaging, pager, docs, CI) normally apply
 unchanged. KWin code may need adapting, because 6.6 has a single current
 desktop (no per-output virtual desktops) and a single `SlideEffect` (no
@@ -139,7 +139,7 @@ desktop (no per-output virtual desktops) and a single `SlideEffect` (no
 
 Keep these different per branch: the KWin version in `CMakeLists.txt`, the
 `ubuntu:` image and labels in `ci.yml` defaults, and `PROJECT_DEP_VERSION` on
-`crossbar-6.6` (Ubuntu 26.04 ships some Plasma libraries at 6.6.4).
+`plasma-6.6` (Ubuntu 26.04 ships some Plasma libraries at 6.6.4).
 
 ### Cutting a release
 
@@ -149,7 +149,7 @@ from `plasma6.6/cb-X`, and that tag does not match `cb-*`, so it starts no
 workflow of its own.
 
 ```bash
-git tag -s plasma6.6/cb-0.1.0 crossbar-6.6
+git tag -s plasma6.6/cb-0.1.0 plasma-6.6
 git tag -s cb-0.1.0 crossbar
 git push origin plasma6.6/cb-0.1.0
 git push origin cb-0.1.0
