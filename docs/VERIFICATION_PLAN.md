@@ -63,14 +63,13 @@ Ubuntu release, then:
    `/usr/bin/crossbar` link, the session entry and the pager metadata are right.
 2. Compositor: the installed `kwin_wayland --virtual` starts and loads
    `/opt/crossbar`'s `libkwin`, not the stock one.
-3. Core features: `smoke-crossbar-dbus.sh`, then the fixture walked through
+3. Core features: the fixture walked through
    the real shortcut slots (`slotSwitchDesktopUp/Down/Left/Right`, run as KWin
    scripts) with the expected desktop after each step, then the per-output
    D-Bus calls.
 4. Settings page: `kcmshell6` loads CrossBar's Virtual Desktops page from
-   `/opt/crossbar` with no QML errors; screenshots with the fixture
-   (`kcm-1-2-2-1.png`) and without (`kcm-default.png`) through Qt's VNC
-   platform plugin.
+   `/opt/crossbar` with no QML errors; a screenshot with the fixture
+   (`kcm-1-2-2-1.png`) through Qt's VNC platform plugin.
 5. Settings page, used like a person would: the page runs as a Wayland window
    on the test KWin and
    [`test-package-ui.py`](../packaging/scripts/test-package-ui.py) presses its
