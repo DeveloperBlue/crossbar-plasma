@@ -71,7 +71,16 @@ Ubuntu release, then:
    `/opt/crossbar` with no QML errors; screenshots with the fixture
    (`kcm-1-2-2-1.png`) and without (`kcm-default.png`) through Qt's VNC
    platform plugin.
-5. Session launcher: `crossbar-session` writes its per-login override with
+5. Settings page, used like a person would: the page runs as a Wayland window
+   on the test KWin and
+   [`test-package-ui.py`](../packaging/scripts/test-package-ui.py) presses its
+   own buttons through the accessibility tree (AT-SPI). It builds 1-2-2-1 from
+   one desktop and presses Apply. KWin must then hold 1-2-2-1, and the page
+   must still show it, with Apply disabled and no "changed outside this
+   settings application" banner. The page also has to follow a layout change
+   made over D-Bus, show the banner when that change lands on an unsaved edit,
+   and show KWin's layout when opened fresh.
+6. Session launcher: `crossbar-session` writes its per-login override with
    `/opt/crossbar` paths, starts Plasma with `CROSSBAR_SESSION=1` and removes
    the override at exit (Plasma and the D-Bus wrapper are stubbed).
 

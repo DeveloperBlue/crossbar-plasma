@@ -21,7 +21,9 @@ Steps 1 to 3 and 6 are done on `plasma-6.6`:
   (stage 1), CrossBar's `libkwin` moved away so the stock one loads (stage 2),
   one navigation expectation changed (stage 3), CrossBar's KCM moved away so
   the stock page loads (stage 4), the override cleanup deleted from
-  `crossbar-session` (stage 5).
+  `crossbar-session` (now stage 6).
+- Stage 5 (the page driven through its accessibility tree) was added after
+  the first manual test. It fails on the `.deb` from before the page fix.
 - The first run caught a real bug: a QML `TypeError` in the settings page when
   a layout change destroyed a desktop tile before its deferred appear check
   ran. Fixed in `main.qml`.
@@ -74,7 +76,7 @@ docker run --rm -v "$PWD":/src ubuntu:26.04 \
 ```
 
 It runs as root in a disposable container and changes system files there
-(stubs, see stage 5). It refuses to run unless `/.dockerenv` exists or
+(stubs, see stage 6). It refuses to run unless `/.dockerenv` exists or
 `CROSSBAR_TEST_DISPOSABLE=1` is set, so nobody runs it on a real machine by
 accident.
 
@@ -84,7 +86,8 @@ failure. Logs and screenshots go to `OUT_DIR` (default `./package-test-out`).
 #### Stage 1: install
 
 1. `apt-get update`, then `apt-get install -y ./crossbar-plasma_*.deb` plus
-   the test tools: `kde-cli-tools` (for `kcmshell6`), `dbus`, `python3`.
+   the test tools: `kde-cli-tools` (for `kcmshell6`), `dbus`, `python3`,
+   `python3-gi`, `at-spi2-core` and `gir1.2-atspi-2.0` (for stage 5).
 2. `dpkg -s crossbar-plasma` reports `install ok installed`.
 3. `Depends` pins the Plasma series: contains `kwin-wayland (>= 4:` and
    `kwin-wayland (<< 4:`.
@@ -175,7 +178,37 @@ The screenshots are evidence to look at, not pixel comparisons: without
 Breeze in the container the page uses Qt's default style, and fonts differ
 between images.
 
-#### Stage 5: session launcher
+#### Stage 5: settings page, used like a person would
+
+Stage 4 sets layouts over D-Bus, so it never exercises the page's own Apply.
+The first manual test found two bugs there: the page showed "Virtual desktops
+have been changed outside this settings application" right after its own
+Apply, and it ignored layout changes made elsewhere. This stage drives the
+real page against the real KWin through the accessibility tree (AT-SPI), the
+way KDE's own UI tests do. There is no mock.
+
+Qt's VNC platform has no accessibility, so `kcmshell6` runs as a Wayland
+client of the test KWin (`--socket wayland-crossbar-test`) with
+`QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1`. The accessibility bus starts on demand
+from `at-spi2-core`. `test-package-ui.py` finds the page by its pid, presses
+buttons by their names (`Add column`, `Add above`, `Add below`, `Apply`,
+`Reset`), and reads the preview back from where the `Desktop N` panels sit.
+
+1. `reset`: KWin goes back to one desktop with no column layout.
+2. `apply-layout`: on a freshly opened page, three `Add column`, one `Add
+   above` on column 1 and one `Add below` on column 2 build 1-2-2-1 (homes
+   `0,1,0,0`). Apply is enabled. After Apply, KWin has 1-2-2-1 with 3 rows.
+   The page still shows 1-2-2-1, Apply is disabled, and there is no banner.
+3. `follow-external`: KWin changes to 2-1-3 over D-Bus. The page shows it,
+   with no banner.
+4. `banner`: an unsaved edit plus an outside change shows the banner. Reset
+   clears it and shows KWin's layout. This also proves the banner check can
+   see the banner.
+5. `matches-kwin`: a freshly opened page shows KWin's current layout.
+
+The `.deb` from before the fix fails steps 2, 3 and 4.
+
+#### Stage 6: session launcher
 
 `crossbar-session` hard-codes `/usr/bin/startplasma-wayland` and
 `/usr/lib/x86_64-linux-gnu/libexec/plasma-dbus-run-session-if-needed`. In the
@@ -236,7 +269,7 @@ under a minute. So about 5 minutes per row, added after the build.
 |---|---|
 | Login screen lists **Plasma CrossBar (Wayland)** and logs in | needs a display manager and a real session |
 | Plasma starts through its systemd service with the override | containers have no systemd user session |
-| System Settings shows the CrossBar page inside a real session | stage 4 tests `kcmshell6`, not System Settings' plugin lookup in a session |
+| System Settings shows the CrossBar page inside a real session | stages 4 and 5 test `kcmshell6`, not System Settings' plugin lookup in a session |
 | Pager in a real panel; "Not a CrossBar session" under stock Plasma | needs `plasmashell` |
 | Slide animation looks right | KWin's screenshots need OpenGL, which the virtual backend only gets with a DRM device |
 
