@@ -250,6 +250,15 @@ KCM.AbstractKCM {
                 property bool pendingHomeShiftAnimation: false
                 // deskId → true for panels that should play an appear animation
                 property var justAddedPanelIds: ({})
+                // Renames only emit dataChanged; panel names re-read on this.
+                property int namesRevision: 0
+
+                Connections {
+                    target: kcm.desktopsModel
+                    function onDataChanged() {
+                        layoutScroll.namesRevision++;
+                    }
+                }
 
                 function beginHomeShiftAnimation() {
                     pendingHomeShiftAnimation = true;
@@ -559,6 +568,7 @@ KCM.AbstractKCM {
                                                     kcm.desktopsModel.desktopCount;
                                                     kcm.desktopsModel.columnHeights;
                                                     kcm.desktopsModel.columnHomes;
+                                                    layoutScroll.namesRevision;
                                                     return kcm.desktopsModel.desktopNameAt(
                                                         colBuilder.colIndex, localIndex);
                                                 }
@@ -651,10 +661,18 @@ KCM.AbstractKCM {
                                                             forceActiveFocus();
                                                         }
                                                     }
-                                                    onAccepted: {
-                                                        kcm.desktopsModel.setDesktopName(
-                                                            deskPanel.deskId, text);
+                                                    function commit() {
+                                                        if (!deskPanel.renaming)
+                                                            return;
                                                         deskPanel.renaming = false;
+                                                        if (text !== deskPanel.deskName)
+                                                            kcm.desktopsModel.setDesktopName(
+                                                                deskPanel.deskId, text);
+                                                    }
+                                                    onAccepted: commit()
+                                                    onActiveFocusChanged: {
+                                                        if (!activeFocus)
+                                                            commit();
                                                     }
                                                     Keys.onEscapePressed: deskPanel.renaming = false
                                                 }
