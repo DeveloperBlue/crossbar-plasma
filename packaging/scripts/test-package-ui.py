@@ -57,7 +57,7 @@ def find_app(pid):
         return None
     app = wait_for(lookup, timeout=30)
     if app is None:
-        raise RuntimeError(f"kcmshell6 (pid {pid}) never appeared on the accessibility bus")
+        raise RuntimeError(f"process {pid} never appeared on the accessibility bus")
     return app
 
 
@@ -111,10 +111,13 @@ def banner_showing(app):
 
 def preview(app):
     """Read the layout preview as (heights, homes) from where the desktop panels sit."""
-    panels = []
-    for n in walk(app):
-        if n.get_role() == Atspi.Role.LABEL and showing(n) and (n.get_name() or "").startswith("Desktop "):
-            panels.append(center(n))
+    return grid_shape([center(n) for n in walk(app)
+                       if n.get_role() == Atspi.Role.LABEL and showing(n)
+                       and (n.get_name() or "").startswith("Desktop ")])
+
+
+def grid_shape(panels):
+    """(heights, homes) of desktops drawn at these centre points, one per desktop."""
     if not panels:
         return [], []
 

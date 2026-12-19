@@ -1,8 +1,9 @@
 # CrossBar verification plan
 
 Build → feature checks → package test → publish. The Virtual Desktops page
-is loaded and screenshotted in CI; the CrossBar Pager, the login screen and
-the Slide animation are checked by hand once per Plasma series.
+is loaded and screenshotted in CI, and the CrossBar Pager runs on a real
+plasmashell panel there; the login screen, the pager's look and the Slide
+animation are checked by hand once per Plasma series.
 
 ## Pipeline
 
@@ -61,6 +62,8 @@ Ubuntu release, then:
 
 1. Install: `apt` resolves the dependencies; the `Depends` pin, the
    `/usr/bin/crossbar` link, the session entry and the pager metadata are right.
+   The pager's runtime (`python3` with `dasbus`, `gdbus`) is declared in
+   `Depends` and present before the test installs its own tools.
 2. Compositor: the installed `kwin_wayland --virtual` starts and loads
    `/opt/crossbar`'s `libkwin`, not the stock one.
 3. Core features: the fixture walked through
@@ -79,7 +82,17 @@ Ubuntu release, then:
    settings application" banner. The page also has to follow a layout change
    made over D-Bus, show the banner when that change lands on an unsaved edit,
    and show KWin's layout when opened fresh.
-6. Session launcher: `crossbar-session` writes its per-login override with
+6. CrossBar Pager on a panel: a throwaway `plasmashell` on the test KWin gets
+   one panel holding only the pager, added through Plasma's scripting
+   interface.
+   [`test-package-pager.py`](../packaging/scripts/test-package-pager.py)
+   finds its desktop cells in the accessibility tree. The cells must form
+   1-2-2-1, pressing each one must switch KWin there, and the checked cell
+   must follow switches and layout changes made inside KWin. A right-click
+   through KWin's fake input opens the pager's menu: New Column, Row Above,
+   Row Below and Remove must each change KWin's layout as expected. No QML
+   errors from the pager.
+7. Session launcher: `crossbar-session` writes its per-login override with
    `/opt/crossbar` paths, starts Plasma with `CROSSBAR_SESSION=1` and removes
    the override at exit (Plasma and the D-Bus wrapper are stubbed).
 
@@ -98,5 +111,6 @@ packaging/scripts/verify-crossbar-visual.sh
 
 - DESTDIR install smoke in `ci.yml` stays separate (packaging layout).
 - Still manual, once per Plasma series: logging in through the display
-  manager, System Settings inside a real session, the pager in a panel, and
-  the Slide animation.
+  manager, System Settings inside a real session, dragging the pager onto a
+  panel from the widget explorer, the pager with two monitors, the pager's
+  look (icons, numbers, tooltips, animation), and the Slide animation.
