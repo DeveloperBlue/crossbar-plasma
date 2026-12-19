@@ -99,6 +99,24 @@ jobs:
           fi
           echo "Smoke install OK"
 
+      # Before the BUILD_TESTING reconfigure below, so the deb matches a release build.
+      - name: Build .deb
+        shell: bash
+        env:
+          OUT_DIR: ${{ github.workspace }}/dist
+        run: |
+          chmod +x packaging/scripts/*.sh
+          packaging/scripts/build-deb.sh
+
+      - name: Upload .deb for the package test
+        uses: actions/upload-artifact@v4
+        with:
+          # Not crossbar-plasma-*: release-ubuntu.yml downloads that pattern.
+          name: ci-deb-${{ inputs.cache-key || 'ubuntu2604' }}
+          path: dist/*.deb
+          if-no-files-found: error
+          retention-days: 7
+
       - name: "Layers A+B: CrossBar column layout and D-Bus autotest"
         shell: bash
         env:
@@ -116,3 +134,57 @@ jobs:
           cmake --build "$BUILD_DIR" --target testCrossbarColumnLayout -j"$(nproc)"
           test -x "$BUILD_DIR/bin/testCrossbarColumnLayout"
           dbus-run-session -- "$BUILD_DIR/bin/testCrossbarColumnLayout"
+
+  # Installs the deb from `build` into a fresh container and tests the installed
+  # result (docs/PLAN_PACKAGE_TEST.md). Screenshots of the settings page are in
+  # the package-test-* artifact.
+  package-test:
+    name: Package test (${{ inputs.label || 'Ubuntu 26.04 LTS / Plasma 6.6' }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: ${{ inputs.image || 'ubuntu:26.04' }}
+    env:
+      ROW_KEY: ${{ inputs.cache-key || 'ubuntu2604' }}
+      CROSSBAR_TEST_DISPOSABLE: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 1
+
+      - name: Download .deb
+        uses: actions/download-artifact@v4
+        with:
+          name: ci-deb-${{ env.ROW_KEY }}
+          path: dist
+
+      - name: Install and test the package
+        shell: bash
+        run: |
+          set -euo pipefail
+          debs=(dist/*.deb)
+          chmod +x packaging/scripts/test-package.sh packaging/scripts/*.py packaging/scripts/*.sh
+          packaging/scripts/test-package.sh "${debs[0]}" "$GITHUB_WORKSPACE/package-test-out"
+
+      - name: Summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Package test (${{ inputs.label || 'Ubuntu 26.04 LTS / Plasma 6.6' }})"
+            cat package-test-out/summary.md 2>/dev/null || echo "No summary (the test did not start)."
+            echo
+            echo "Screenshots and logs: artifact \`package-test-${ROW_KEY}\`."
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Upload results and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-test-${{ env.ROW_KEY }}
+          path: package-test-out
+          if-no-files-found: warn
+          retention-days: 14

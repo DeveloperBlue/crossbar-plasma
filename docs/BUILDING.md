@@ -76,6 +76,7 @@ The pager can be installed into your profile with
 |---|---|---|
 | A + B | Column layout, navigation, and the D-Bus API on a 1-2-2-1 fixture | `testCrossbarColumnLayout` (runs in CI) |
 | Smoke | Same fixture against a live session | `packaging/scripts/smoke-crossbar-dbus.sh` |
+| Package | Installs the `.deb` in a clean container; navigation through the real shortcut slots, the per-output D-Bus calls, the settings page (with screenshots) and the session launcher | `packaging/scripts/test-package.sh` (runs in CI) |
 | C | Visual checklist | `packaging/scripts/verify-crossbar-visual.sh` |
 
 Locally:
@@ -86,13 +87,20 @@ cmake --build build-ic --target testCrossbarColumnLayout
 dbus-run-session -- build-ic/bin/testCrossbarColumnLayout
 ```
 
+The package test changes system files, so run it in a throwaway container:
+
+```bash
+docker run --rm -v "$PWD":/src ubuntu:26.04 \
+  /src/packaging/scripts/test-package.sh /src/dist/crossbar-plasma_*.deb /src/package-test-out
+```
+
 Details: [VERIFICATION_PLAN.md](VERIFICATION_PLAN.md).
 
 ## CI and releases
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| [`ci.yml`](../.github/workflows/ci.yml) | manual, pull requests, called by release | Build and run the autotests. Pull requests build on the branch's own Ubuntu release (`ubuntu:26.10` on `crossbar`, `ubuntu:26.04` on `crossbar-6.6`) |
+| [`ci.yml`](../.github/workflows/ci.yml) | manual, pull requests, called by release | Build, run the autotests, build the `.deb`, then install and test it in a fresh container (results and settings-page screenshots in the `package-test-*` artifact). Pull requests build on the branch's own Ubuntu release (`ubuntu:26.10` on `crossbar`, `ubuntu:26.04` on `crossbar-6.6`) |
 | `release-ubuntu.yml` on `crossbar` | tag `cb-*`, manual | For each row (26.10 / Plasma 6.7 from `crossbar`, 26.04 LTS / Plasma 6.6 from `crossbar-6.6`), runs CI and builds the `.deb`. Tags publish one GitHub Release with both packages |
 | [`release-ubuntu.yml`](../.github/workflows/release-ubuntu.yml) on `crossbar-6.6` | manual | Runs CI and builds the 26.04 `.deb` as an artifact. Never publishes |
 

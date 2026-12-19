@@ -10,6 +10,26 @@ This replaces most of the manual check per change. One manual test on a real
 Kubuntu install per Plasma series still covers what CI cannot (see the last
 table).
 
+## Status
+
+Steps 1 to 3 and 6 are done on `crossbar-6.6`:
+
+- `test-package.sh` (with `test-package-dbus.py`) passes every stage in a
+  fresh `ubuntu:26.04` container against the 26.04 `.deb`, in about 7 minutes
+  including the install.
+- Breaking each stage once made that stage fail: `/usr/bin/crossbar` removed
+  (stage 1), CrossBar's `libkwin` moved away so the stock one loads (stage 2),
+  one navigation expectation changed (stage 3), CrossBar's KCM moved away so
+  the stock page loads (stage 4), the override cleanup deleted from
+  `crossbar-session` (stage 5).
+- The first run caught a real bug: a QML `TypeError` in the settings page when
+  a layout change destroyed a desktop tile before its deferred appear check
+  ran. Fixed in `main.qml`.
+- `ci.yml` has the `.deb` upload and the `package-test` job; `actionlint` and
+  `shellcheck` are clean.
+
+Step 4 (the 26.10 run) and step 5 (first GitHub runs) are open.
+
 ## What is already proven, and where
 
 These checks all ran by hand during the 6.6 port, in an `ubuntu:26.04`
