@@ -53,7 +53,7 @@ script in `/etc/xdg/plasma-workspace/env/`). `crossbar enable` /
 | Ubuntu `.deb` builder | [`packaging/scripts/build-deb.sh`](packaging/scripts/build-deb.sh) |
 | Arch PKGBUILD stub | [`packaging/arch/PKGBUILD`](packaging/arch/PKGBUILD) |
 | CI build | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) |
-| CI release → GitHub Release | [`.github/workflows/release-ubuntu.yml`](.github/workflows/release-ubuntu.yml) |
+| CI release → GitHub Release | `.github/workflows/release-ubuntu.yml` on branch `crossbar` (builds this branch too) |
 
 Do **not** ship one binary for all distros. Link against that distro’s Qt/KF/Plasma.
 

@@ -101,12 +101,11 @@ Details: [VERIFICATION_PLAN.md](VERIFICATION_PLAN.md).
 | Workflow | Trigger | What it does |
 |---|---|---|
 | [`ci.yml`](../.github/workflows/ci.yml) | manual, pull requests, called by release | Build, run the autotests, build the `.deb`, then install and test it in a fresh container (results and settings-page screenshots in the `package-test-*` artifact). Pull requests build on the branch's own Ubuntu release (`ubuntu:26.10` on `crossbar`, `ubuntu:26.04` on `crossbar-6.6`) |
-| `release-ubuntu.yml` on `crossbar` | tag `cb-*`, manual | For each row (26.10 / Plasma 6.7 from `crossbar`, 26.04 LTS / Plasma 6.6 from `crossbar-6.6`), runs CI and builds the `.deb`. Tags publish one GitHub Release with both packages |
-| [`release-ubuntu.yml`](../.github/workflows/release-ubuntu.yml) on `crossbar-6.6` | manual | Runs CI and builds the 26.04 `.deb` as an artifact. Never publishes |
+| `release-ubuntu.yml` on `crossbar` | tag `cb-*`, manual | For each row (26.10 / Plasma 6.7 from `crossbar`, 26.04 LTS / Plasma 6.6 from `crossbar-6.6`), runs CI (build, autotests, package test). Tags publish one GitHub Release with the exact `.deb` files the package test installed |
 
 The release workflow lives on `crossbar` and builds both branches. Manual runs
-upload the `.deb` files as build artifacts without publishing, which is the way
-to test exactly what a release would ship. A manual run builds the 6.6 row from
+leave the tested `.deb` files as `ci-deb-*` artifacts without publishing; install
+those to try exactly what a release would ship. A manual run builds the 6.6 row from
 the `lts-ref` input (default: branch `crossbar-6.6`).
 
 ### Keeping the two branches in sync

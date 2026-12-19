@@ -204,11 +204,12 @@ Not done: needs a real Kubuntu 26.04 install or VM.
 ### Step 6
 
 Prepared on branch `crossbar-release-matrix` (off `crossbar`, not merged):
-`ci.yml` takes the image and ref as inputs, `release-ubuntu.yml` runs CI and
-packaging per row and publishes one release with both packages, and README and
-BUILDING describe both releases, the tag scheme and the cherry-pick policy. On
-`crossbar-6.6`, `ci.yml` defaults to 26.04 and the release workflow only
-builds artifacts on manual runs, so tags there never publish.
+`ci.yml` takes the image and ref as inputs and builds and package-tests the
+`.deb`, `release-ubuntu.yml` runs CI per row and publishes those tested files
+as one release with both packages, and README and BUILDING describe both
+releases, the tag scheme and the cherry-pick policy. On `crossbar-6.6`,
+`ci.yml` defaults to 26.04 and there is no release workflow, so tags there
+never publish.
 
 ## Assumptions to check
 
