@@ -250,15 +250,6 @@ KCM.AbstractKCM {
                 property bool pendingHomeShiftAnimation: false
                 // deskId → true for panels that should play an appear animation
                 property var justAddedPanelIds: ({})
-                // Renames only emit dataChanged; panel names re-read on this.
-                property int namesRevision: 0
-
-                Connections {
-                    target: kcm.desktopsModel
-                    function onDataChanged() {
-                        layoutScroll.namesRevision++;
-                    }
-                }
 
                 function beginHomeShiftAnimation() {
                     pendingHomeShiftAnimation = true;
@@ -549,29 +540,19 @@ KCM.AbstractKCM {
                                         spacing: layoutScroll.panelGap
 
                                         Repeater {
-                                            model: colBuilder.colHeight
+                                            model: kcm.desktopsModel.columnDesktopIds[colBuilder.colIndex] || []
 
                                             delegate: Rectangle {
                                                 id: deskPanel
                                                 required property int index
+                                                required property string modelData
                                                 readonly property int localIndex: index
                                                 readonly property bool isHome: localIndex === colBuilder.colHome
                                                 property bool renaming: false
                                                 property bool appearStarted: false
-                                                readonly property string deskId: {
-                                                    kcm.desktopsModel.desktopCount;
-                                                    kcm.desktopsModel.columnHeights;
-                                                    return kcm.desktopsModel.desktopIdAt(
-                                                        colBuilder.colIndex, localIndex);
-                                                }
-                                                readonly property string deskName: {
-                                                    kcm.desktopsModel.desktopCount;
-                                                    kcm.desktopsModel.columnHeights;
-                                                    kcm.desktopsModel.columnHomes;
-                                                    layoutScroll.namesRevision;
-                                                    return kcm.desktopsModel.desktopNameAt(
-                                                        colBuilder.colIndex, localIndex);
-                                                }
+                                                readonly property string deskId: modelData
+                                                readonly property string deskName:
+                                                    kcm.desktopsModel.desktopNames[deskId] || ""
 
                                                 width: layoutScroll.panelW
                                                 height: layoutScroll.panelH
@@ -669,11 +650,8 @@ KCM.AbstractKCM {
                                                             kcm.desktopsModel.setDesktopName(
                                                                 deskPanel.deskId, text);
                                                     }
-                                                    onAccepted: commit()
-                                                    onActiveFocusChanged: {
-                                                        if (!activeFocus)
-                                                            commit();
-                                                    }
+                                                    // Same as the list rename above: Enter or focus loss.
+                                                    onEditingFinished: commit()
                                                     Keys.onEscapePressed: deskPanel.renaming = false
                                                 }
 

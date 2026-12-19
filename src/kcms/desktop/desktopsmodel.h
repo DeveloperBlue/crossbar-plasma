@@ -54,6 +54,8 @@ class DesktopsModel : public QAbstractListModel
     Q_PROPERTY(bool hasColumnLayout READ hasColumnLayout NOTIFY columnLayoutChanged)
     Q_PROPERTY(QVariantList columnHeights READ columnHeightsVariant NOTIFY columnLayoutChanged)
     Q_PROPERTY(QVariantList columnHomes READ columnHomesVariant NOTIFY columnLayoutChanged)
+    Q_PROPERTY(QVariantList columnDesktopIds READ columnDesktopIds NOTIFY columnDesktopIdsChanged)
+    Q_PROPERTY(QVariantMap desktopNames READ desktopNames NOTIFY desktopNamesChanged)
 
 public:
     enum AdditionalRoles {
@@ -86,6 +88,8 @@ public:
     bool hasColumnLayout() const;
     QVariantList columnHeightsVariant() const;
     QVariantList columnHomesVariant() const;
+    QVariantList columnDesktopIds() const;
+    QVariantMap desktopNames() const;
 
     QString createDesktopName() const;
     Q_INVOKABLE void createDesktop();
@@ -100,7 +104,6 @@ public:
     Q_INVOKABLE void removeBelow(int column);
     Q_INVOKABLE void removeCell(int column, int localIndex);
     Q_INVOKABLE void setHome(int column, int localIndex);
-    Q_INVOKABLE QString desktopNameAt(int column, int localIndex) const;
     Q_INVOKABLE QString desktopIdAt(int column, int localIndex) const;
 
     Q_INVOKABLE void syncWithServer();
@@ -119,6 +122,8 @@ Q_SIGNALS:
     void desktopCountChanged();
     void supportsColumnLayoutChanged();
     void columnLayoutChanged();
+    void columnDesktopIdsChanged();
+    void desktopNamesChanged();
 
 protected Q_SLOTS:
     void reset();
@@ -139,6 +144,7 @@ private:
     bool isRectangularProjection() const;
     bool layoutMatchesServer() const;
     void syncColumnLayoutToServer();
+    void updateColumnDesktopIds();
 
     QDBusServiceWatcher *m_serviceWatcher;
     QString m_error;
@@ -155,6 +161,7 @@ private:
     int m_rows;
     QList<int> m_columnHeights;
     QList<int> m_columnHomes;
+    QVariantList m_columnDesktopIds;
     int m_pendingCalls = 0;
 };
 
