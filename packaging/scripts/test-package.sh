@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Install a CrossBar .deb in a disposable Ubuntu container and test the installed
 # result: install, compositor, navigation and D-Bus, settings page (with
-# screenshots), and the session launcher. See docs/PLAN_PACKAGE_TEST.md.
+# screenshots), the settings page driven through its accessibility tree, and the
+# session launcher. See docs/PLAN_PACKAGE_TEST.md.
 #
 # Usage (as root, in a throwaway container):
 #   docker run --rm -v "$PWD":/src ubuntu:26.04 \
@@ -59,12 +60,29 @@ check() { # check "description" command...
   if "$@"; then pass "$what"; else fail "$what"; fi
 }
 # Run a Python checker and copy its PASS/FAIL lines into the summary.
-py_check() {
-  local status=0
-  python3 "$SCRIPTS/test-package-dbus.py" "$@" >"$OUT/py.out" 2>&1 || status=$?
+run_checker() { # run_checker SCRIPT COMMAND [ARGS...]
+  local script="$1" status=0
+  shift
+  python3 "$SCRIPTS/$script" "$@" >"$OUT/py.out" 2>&1 || status=$?
   cat "$OUT/py.out"
   sed -n 's/^PASS: \(.*\)/- PASS: \1/p; s/^FAIL: \(.*\)/- **FAIL: \1**/p' "$OUT/py.out" >>"$SUMMARY"
   [[ $status -eq 0 ]] || fail "$STAGE: $1 checks failed (see above)"
+}
+py_check() { run_checker test-package-dbus.py "$@"; }
+ui_check() { run_checker test-package-ui.py "$@"; }
+
+QML_ERRORS='TypeError|ReferenceError|is not a type|is not installed|Cannot assign|Unable to assign|failed to load component|Error loading QML'
+check_qml_log() { # check_qml_log LOG NAME
+  if grep -E "$QML_ERRORS" "$1" >"$OUT/qml-errors-$2.txt"; then
+    cat "$OUT/qml-errors-$2.txt"
+    fail "settings page has QML errors (see qml-errors-$2.txt)"
+  fi
+  pass "settings page has no QML errors ($(basename "$1"))"
+}
+stop_kcm() {
+  kill "$KCM_PID" 2>/dev/null || true
+  wait "$KCM_PID" 2>/dev/null || true
+  KCM_PID=""
 }
 
 KWIN_PID=""
@@ -85,8 +103,10 @@ echo "Installing $(basename "$DEB") (log: $OUT/apt.log)"
   apt-get update -y
   # Default apt behaviour (with Recommends), as a user's "apt install ./x.deb".
   apt-get install -y "$DEB"
-  # Test tools only: kcmshell6, dbus-daemon, python3-gi for the D-Bus checks.
-  apt-get install -y --no-install-recommends kde-cli-tools dbus python3 python3-gi
+  # Test tools only: kcmshell6, dbus-daemon, python3-gi for the D-Bus checks,
+  # and the accessibility bus plus its Python bindings to drive the settings page.
+  apt-get install -y --no-install-recommends kde-cli-tools dbus python3 python3-gi \
+    at-spi2-core gir1.2-atspi-2.0
 } >"$OUT/apt.log" 2>&1 || fail "apt install of $(basename "$DEB") (see apt.log)"
 pass "apt installs $(basename "$DEB") and its dependencies"
 
@@ -119,6 +139,7 @@ export CROSSBAR_SESSION=1
 # shellcheck disable=SC1091
 . /etc/xdg/plasma-workspace/env/crossbar-session.sh
 XDG_RUNTIME_DIR="$(mktemp -d /tmp/xdg-runtime-XXXXXX)"
+WAYLAND_SOCKET=wayland-crossbar-test
 export XDG_RUNTIME_DIR
 chmod 700 "$XDG_RUNTIME_DIR"
 eval "$(dbus-daemon --session --fork --print-address=1 --print-pid=1 |
@@ -126,7 +147,7 @@ eval "$(dbus-daemon --session --fork --print-address=1 --print-pid=1 |
 
 # console.log from the navigation scripts is the "step done" marker.
 QT_LOGGING_RULES="js.debug=true" "$PREFIX/bin/kwin_wayland" --virtual --no-lockscreen \
-  --width 1280 --height 800 >"$OUT/kwin.log" 2>&1 &
+  --socket "$WAYLAND_SOCKET" --width 1280 --height 800 >"$OUT/kwin.log" 2>&1 &
 KWIN_PID=$!
 py_check wait
 check "kwin_wayland still running" kill -0 "$KWIN_PID"
@@ -180,21 +201,38 @@ py_check set-layout "" ""
 sleep 3
 screenshot kcm-default
 
-QML_ERRORS='TypeError|ReferenceError|is not a type|is not installed|Cannot assign|Unable to assign|failed to load component|Error loading QML'
-if grep -E "$QML_ERRORS" "$OUT/kcmshell6.log" >"$OUT/qml-errors.txt"; then
-  cat "$OUT/qml-errors.txt"
-  fail "settings page has QML errors (see qml-errors.txt)"
-fi
-pass "settings page has no QML errors"
+check_qml_log "$OUT/kcmshell6.log" vnc
 LOOPS="$(grep -c 'Binding loop detected' "$OUT/kcmshell6.log" || true)"
 if [[ "$LOOPS" -gt 0 ]]; then
   echo "- Note: $LOOPS QML binding loop warnings (known, main.qml lines 223 and 375)" >>"$SUMMARY"
 fi
-kill "$KCM_PID" 2>/dev/null || true
-KCM_PID=""
+stop_kcm
 
 # --------------------------------------------------------------------------
-stage "5. Session launcher"
+stage "5. Settings page, used like a person would"
+
+# The page's own buttons are pressed through its accessibility tree, and the
+# result is checked on both sides: KWin over D-Bus, and what the page shows.
+# Qt's VNC platform has no accessibility, so here the page is a normal Wayland
+# window on the test KWin.
+start_kcm() {
+  QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY="$WAYLAND_SOCKET" \
+    kcmshell6 kcm_kwin_virtualdesktops >>"$OUT/kcmshell6-a11y.log" 2>&1 &
+  KCM_PID=$!
+}
+ui_check reset
+start_kcm
+ui_check apply-layout "$KCM_PID"
+ui_check follow-external "$KCM_PID"
+ui_check banner "$KCM_PID"
+stop_kcm
+start_kcm
+ui_check matches-kwin "$KCM_PID"
+stop_kcm
+check_qml_log "$OUT/kcmshell6-a11y.log" a11y
+
+# --------------------------------------------------------------------------
+stage "6. Session launcher"
 
 STARTPLASMA=/usr/bin/startplasma-wayland
 DBUS_RUN=/usr/lib/x86_64-linux-gnu/libexec/plasma-dbus-run-session-if-needed
