@@ -93,6 +93,16 @@ DesktopsModel::DesktopsModel(QObject *parent)
                              SLOT(desktopColumnLayoutChanged()));
                      });
 
+    // Derived views for the layout builder: cell ids and id → name.
+    connect(this, &DesktopsModel::columnLayoutChanged, this, &DesktopsModel::updateColumnDesktopIds);
+    connect(this, &DesktopsModel::desktopCountChanged, this, &DesktopsModel::updateColumnDesktopIds);
+    connect(this, &QAbstractItemModel::modelReset, this, &DesktopsModel::updateColumnDesktopIds);
+    connect(this, &QAbstractItemModel::dataChanged, this, &DesktopsModel::updateColumnDesktopIds);
+    connect(this, &QAbstractItemModel::modelReset, this, &DesktopsModel::desktopNamesChanged);
+    connect(this, &QAbstractItemModel::rowsInserted, this, &DesktopsModel::desktopNamesChanged);
+    connect(this, &QAbstractItemModel::rowsRemoved, this, &DesktopsModel::desktopNamesChanged);
+    connect(this, &QAbstractItemModel::dataChanged, this, &DesktopsModel::desktopNamesChanged);
+
     reset();
 }
 
@@ -460,13 +470,36 @@ void DesktopsModel::removeCell(int column, int localIndex)
     updateModifiedState();
 }
 
-QString DesktopsModel::desktopNameAt(int column, int localIndex) const
+QVariantList DesktopsModel::columnDesktopIds() const
 {
-    const int deskIndex = desktopIndexAt(column, localIndex);
-    if (deskIndex < 0 || deskIndex >= m_desktops.count()) {
-        return {};
+    return m_columnDesktopIds;
+}
+
+void DesktopsModel::updateColumnDesktopIds()
+{
+    QVariantList columns;
+    columns.reserve(m_columnHeights.size());
+    for (int column = 0; column < m_columnHeights.size(); ++column) {
+        QStringList ids;
+        for (int localIndex = 0; localIndex < m_columnHeights.at(column); ++localIndex) {
+            ids.append(desktopIdAt(column, localIndex));
+        }
+        columns.append(ids);
     }
-    return m_names.value(m_desktops.at(deskIndex));
+    // Only notify on real changes: the builder recreates panels when this changes.
+    if (columns != m_columnDesktopIds) {
+        m_columnDesktopIds = columns;
+        Q_EMIT columnDesktopIdsChanged();
+    }
+}
+
+QVariantMap DesktopsModel::desktopNames() const
+{
+    QVariantMap names;
+    for (auto it = m_names.cbegin(); it != m_names.cend(); ++it) {
+        names.insert(it.key(), it.value());
+    }
+    return names;
 }
 
 QString DesktopsModel::desktopIdAt(int column, int localIndex) const
