@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Install a CrossBar .deb in a disposable Ubuntu container and test the installed
 # result: install, compositor, navigation and D-Bus, settings page (with
-# screenshots), the settings page driven through its accessibility tree, and the
-# session launcher. See docs/PLAN_PACKAGE_TEST.md.
+# screenshots), the settings page driven through its accessibility tree, the
+# CrossBar Pager on a plasmashell panel, and the session launcher. See
+# docs/PLAN_PACKAGE_TEST.md and docs/PLAN_PAGER_TEST.md.
 #
 # Usage (as root, in a throwaway container):
 #   docker run --rm -v "$PWD":/src ubuntu:26.04 \
@@ -70,6 +71,7 @@ run_checker() { # run_checker SCRIPT COMMAND [ARGS...]
 }
 py_check() { run_checker test-package-dbus.py "$@"; }
 ui_check() { run_checker test-package-ui.py "$@"; }
+pager_check() { run_checker test-package-pager.py "$@"; }
 
 QML_ERRORS='TypeError|ReferenceError|is not a type|is not installed|Cannot assign|Unable to assign|failed to load component|Error loading QML'
 check_qml_log() { # check_qml_log LOG NAME
@@ -87,8 +89,12 @@ stop_kcm() {
 
 KWIN_PID=""
 KCM_PID=""
+PLASMA_PID=""
+KAMD_PID=""
 cleanup() {
   [[ -n "$KCM_PID" ]] && kill "$KCM_PID" 2>/dev/null || true
+  [[ -n "$PLASMA_PID" ]] && kill "$PLASMA_PID" 2>/dev/null || true
+  [[ -n "$KAMD_PID" ]] && kill "$KAMD_PID" 2>/dev/null || true
   [[ -n "$KWIN_PID" ]] && kill "$KWIN_PID" 2>/dev/null || true
   [[ -n "${DBUS_SESSION_BUS_PID:-}" ]] && kill "$DBUS_SESSION_BUS_PID" 2>/dev/null || true
 }
@@ -103,10 +109,6 @@ echo "Installing $(basename "$DEB") (log: $OUT/apt.log)"
   apt-get update -y
   # Default apt behaviour (with Recommends), as a user's "apt install ./x.deb".
   apt-get install -y "$DEB"
-  # Test tools only: kcmshell6, dbus-daemon, python3-gi for the D-Bus checks,
-  # and the accessibility bus plus its Python bindings to drive the settings page.
-  apt-get install -y --no-install-recommends kde-cli-tools dbus python3 python3-gi \
-    at-spi2-core gir1.2-atspi-2.0
 } >"$OUT/apt.log" 2>&1 || fail "apt install of $(basename "$DEB") (see apt.log)"
 pass "apt installs $(basename "$DEB") and its dependencies"
 
@@ -115,6 +117,22 @@ check "dpkg reports crossbar-plasma installed" \
 DEPENDS="$(dpkg-query -W -f='${Depends}' crossbar-plasma)"
 check "Depends pins kwin-wayland to one Plasma series (epoch 4, >= and <<)" \
   grep -qE 'kwin-wayland \(>= 4:[0-9.]+\).*kwin-wayland \(<< 4:[0-9.]+~\)' <<<"$DEPENDS"
+# The pager runs /usr/bin/python3 with dasbus and gdbus. Checked before the test
+# tools below bring in python3 themselves.
+for dep in python3 python3-dasbus libglib2.0-bin; do
+  check "Depends declares $dep (the pager needs it)" grep -qE "(^|, )$dep(,| |$)" <<<"$DEPENDS"
+done
+check "the pager's /usr/bin/python3 can import dasbus" /usr/bin/python3 -c 'import dasbus'
+check "the pager's gdbus is on PATH" command -v gdbus
+
+{
+  # Test tools only: kcmshell6, dbus-daemon, python3-gi for the D-Bus checks,
+  # and the accessibility bus plus its Python bindings to drive the settings
+  # page and the pager.
+  apt-get install -y --no-install-recommends kde-cli-tools dbus python3-gi \
+    at-spi2-core gir1.2-atspi-2.0
+} >>"$OUT/apt.log" 2>&1 || fail "apt install of the test tools (see apt.log)"
+pass "apt installs the test tools"
 check "$PREFIX/bin/kwin_wayland is executable" test -x "$PREFIX/bin/kwin_wayland"
 check "/usr/bin/crossbar resolves to $PREFIX/bin/crossbar" \
   test "$(readlink -f /usr/bin/crossbar)" = "$PREFIX/bin/crossbar"
@@ -145,8 +163,11 @@ chmod 700 "$XDG_RUNTIME_DIR"
 eval "$(dbus-daemon --session --fork --print-address=1 --print-pid=1 |
   { read -r addr; read -r pid; echo "export DBUS_SESSION_BUS_ADDRESS='$addr' DBUS_SESSION_BUS_PID=$pid"; })"
 
-# console.log from the navigation scripts is the "step done" marker.
-QT_LOGGING_RULES="js.debug=true" "$PREFIX/bin/kwin_wayland" --virtual --no-lockscreen \
+# console.log from the navigation scripts is the "step done" marker. The pager
+# stage right-clicks through KWin's fake input protocol, which KWin otherwise
+# only offers to clients whose .desktop file asks for it.
+KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 QT_LOGGING_RULES="js.debug=true" \
+  "$PREFIX/bin/kwin_wayland" --virtual --no-lockscreen \
   --socket "$WAYLAND_SOCKET" --width 1280 --height 800 >"$OUT/kwin.log" 2>&1 &
 KWIN_PID=$!
 py_check wait
@@ -223,7 +244,62 @@ stop_kcm
 check_qml_log "$OUT/kcmshell6-a11y.log" a11y
 
 # --------------------------------------------------------------------------
-stage "6. Session launcher"
+stage "6. CrossBar Pager on a panel"
+
+# Every KWin method the installed pager names in a gdbus call exists on the
+# installed KWin. This also covers calls no check below makes (setColumnRow).
+PAGER_QML="/usr/share/plasma/plasmoids/$PAGER_ID/contents/ui/main.qml"
+VDM_INTROSPECT="$(gdbus introspect --session -d org.kde.KWin -o /VirtualDesktopManager)"
+PAGER_METHODS="$({
+  grep -oE 'VirtualDesktopManager\.[A-Za-z]+' "$PAGER_QML" | cut -d. -f2
+  grep -oE 'editLayout\("[A-Za-z]+"' "$PAGER_QML" | cut -d'"' -f2
+} | sort -u)"
+check "found the KWin methods the pager calls" test -n "$PAGER_METHODS"
+for method in $PAGER_METHODS; do
+  check "KWin has $method, which the pager calls" grep -qE "^ +$method\(" <<<"$VDM_INTROSPECT"
+done
+
+# A throwaway plasmashell with an empty config, as a Wayland client of the test
+# KWin. It aborts the shell load unless the activity manager is already running,
+# so that is started first.
+PLASMA_HOME="$(mktemp -d /tmp/plasma-home-XXXXXX)"
+# A command, not a function, so that $! is the started process itself.
+PLASMA_ENV=(env HOME="$PLASMA_HOME" XDG_CONFIG_HOME="$PLASMA_HOME/.config"
+  QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY="$WAYLAND_SOCKET")
+has_bus_name() {
+  grep -q true <<<"$(gdbus call --session -d org.freedesktop.DBus -o /org/freedesktop/DBus \
+    -m org.freedesktop.DBus.NameHasOwner "$1" 2>/dev/null)"
+}
+KAMD="$(sed -n 's/^Exec=//p' /usr/share/dbus-1/services/org.kde.ActivityManager.service)"
+"${PLASMA_ENV[@]}" "$KAMD" >"$OUT/kactivitymanagerd.log" 2>&1 &
+KAMD_PID=$!
+for _ in $(seq 1 40); do has_bus_name org.kde.ActivityManager && break; sleep 0.25; done
+check "activity manager ($KAMD) is on the session bus" has_bus_name org.kde.ActivityManager
+py_check set-layout 1,2,2,1 0,1,0,0
+"${PLASMA_ENV[@]}" QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 plasmashell --no-respawn >"$OUT/plasmashell.log" 2>&1 &
+PLASMA_PID=$!
+
+pager_check add-panel
+pager_check loads "$PLASMA_PID"
+pager_check layout "$PLASMA_PID"
+pager_check click "$PLASMA_PID"
+pager_check follows-kwin "$PLASMA_PID" "$OUT/kwin.log"
+pager_check follows-layout "$PLASMA_PID"
+pager_check menu "$PLASMA_PID"
+check "plasmashell still running" kill -0 "$PLASMA_PID"
+
+kill "$PLASMA_PID" "$KAMD_PID" 2>/dev/null || true
+wait "$PLASMA_PID" "$KAMD_PID" 2>/dev/null || true
+PLASMA_PID=""
+KAMD_PID=""
+if grep -E "$PAGER_ID.*($QML_ERRORS)|IC pager JSON error" "$OUT/plasmashell.log" >"$OUT/qml-errors-pager.txt"; then
+  cat "$OUT/qml-errors-pager.txt"
+  fail "pager has QML errors (see qml-errors-pager.txt)"
+fi
+pass "pager has no QML errors (plasmashell.log)"
+
+# --------------------------------------------------------------------------
+stage "7. Session launcher"
 
 STARTPLASMA=/usr/bin/startplasma-wayland
 DBUS_RUN=/usr/lib/x86_64-linux-gnu/libexec/plasma-dbus-run-session-if-needed

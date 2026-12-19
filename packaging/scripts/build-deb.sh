@@ -98,6 +98,7 @@ EOF
 
 INSTALLED_SIZE="$(du -sk "$STAGE$PREFIX" | awk '{print $1}')"
 
+# The pager reads KWin with /usr/bin/python3 and dasbus, and calls it with gdbus.
 cat >"$STAGE/DEBIAN/control" <<EOF
 Package: ${PKG_NAME}
 Version: ${DEB_PKG_VERSION}
@@ -106,7 +107,7 @@ Priority: optional
 Architecture: ${ARCH}
 Installed-Size: ${INSTALLED_SIZE}
 Maintainer: CrossBar packagers <noreply@localhost>
-Depends: $(kwin_dep kwin-wayland), $(kwin_dep kwin-common), $(kwin_dep kwin-data), plasma-workspace
+Depends: $(kwin_dep kwin-wayland), $(kwin_dep kwin-common), $(kwin_dep kwin-data), plasma-workspace, python3, python3-dasbus, libglib2.0-bin
 Recommends: qml6-module-qtquick, qml6-module-qtquick-layouts
 Provides: crossbar-compositor
 Replaces: crossbar-kwin

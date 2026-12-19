@@ -6,7 +6,49 @@ menu items reach KWin. This extends the package test
 ([PLAN_PACKAGE_TEST.md](PLAN_PACKAGE_TEST.md)); it is a new stage after the
 settings page stage and uses the same accessibility approach.
 
-Status: not started. Nothing in this plan is implemented.
+Status: implemented on `crossbar` (stage 6 of `test-package.sh`, helper
+`test-package-pager.py`). Not yet backported to `plasma-6.6`; the backport
+drops the `pager_check menu` line, since the 6.6 pager has no right-click
+menu (step 6). The spike ran in `ubuntu:26.10` with
+the CI `.deb` from `148e214341` and the new pager QML copied over it. That
+KWin predates `addColumn`, `addDesktopAbove` and `addDesktopBelow`, so Add
+was only driven up to pressing the item there; Remove went all the way. The
+first CI runs with a fresh build are the full proof.
+
+### Spike results
+
+1. **plasmashell starts headless**, with no software-rendering variables. It
+   aborts the shell load unless `kactivitymanagerd` already runs; nothing
+   activates it on a bare `dbus-daemon`, so the stage starts it first (path
+   from its D-Bus `.service` file). With an empty config it loads the default
+   layout, which has the stock pager with the same "Desktop N" buttons, so
+   the stage removes every panel before adding its own.
+2. **The menu can be driven, with two extra pieces.** Nothing in the
+   accessibility tree opens a context menu, so the right-click goes through
+   KWin's `org_kde_kwin_fake_input`, spoken by a small raw-Wayland client in
+   the helper (no extra packages). KWin only offers that protocol to clients
+   whose `.desktop` file asks for it, so the test KWin runs with
+   `KWIN_WAYLAND_NO_PERMISSION_CHECKS=1`. Qt leaves popup menus out of an
+   application's children on the accessibility bus, so the helper does what
+   a screen reader does: it listens for the menu's `showing` event and gets
+   the menu and its items from there. Pressing an item through the tree
+   leaves the menus open, so the helper closes them with Escape.
+3. **The panel and the pager appear on the accessibility bus**, the pager as
+   "CrossBar Pager" with one button per desktop. Cells in rows a column is
+   not showing are clipped but still listed, with their real positions, so
+   the layout reads straight from them while every column sits on its home
+   row (true after `setColumnLayout`).
+
+Also found:
+
+- **`python3-dasbus` was missing.** The pager's helper script imports
+  `dasbus`, which nothing in the `.deb`'s dependency chain installs, so on a
+  clean install the pager never read KWin. `python3` and `gdbus` only
+  arrived through other packages' Recommends. All three are now in
+  `Depends`.
+- **The cell tooltip swallows clicks.** Once the hover tooltip shows (after
+  400 ms), a click on that cell does nothing; a quick click works. The stage
+  turns `showDesktopTooltips` off so its right-clicks land. Not fixed here.
 
 ## Why it is still needed
 
@@ -84,6 +126,8 @@ load, a `gdbus` method name is wrong, or the pager shows the wrong layout.
 
 ## Open questions, to settle with a short trial first
 
+Answered; see "Spike results" above.
+
 These are unknown until `plasmashell` runs in the container, so do a spike
 before writing the helper (about an hour, one throwaway container with the
 latest `.deb`, as was done for the settings page).
@@ -103,6 +147,12 @@ latest `.deb`, as was done for the settings page).
    it, with the `Accessible.name` set above?
 
 ## Cheap static check if the menu cannot be driven
+
+Done anyway, against the live KWin rather than the XML: the stage reads the
+method names from the installed `main.qml` and checks each against
+`gdbus introspect` of the test KWin. It covers `setColumnRow` (scrolling),
+which nothing else exercises, and is the only menu-method check on
+`plasma-6.6` once backported.
 
 Extract the `gdbus ... -m org.kde.KWin.VirtualDesktopManager.<method>` method
 names from `main.qml` and check that each is in

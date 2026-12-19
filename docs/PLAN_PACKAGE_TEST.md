@@ -21,7 +21,7 @@ Steps 1 to 3 and 6 are done on `plasma-6.6`:
   (stage 1), CrossBar's `libkwin` moved away so the stock one loads (stage 2),
   one navigation expectation changed (stage 3), CrossBar's KCM moved away so
   the stock page loads (stage 4), the override cleanup deleted from
-  `crossbar-session` (now stage 6).
+  `crossbar-session` (now stage 7).
 - Stage 5 (the page driven through its accessibility tree) was added after
   the first manual test. It fails on the `.deb` from before the page fix.
 - The first run caught a real bug: a QML `TypeError` in the settings page when
@@ -30,7 +30,8 @@ Steps 1 to 3 and 6 are done on `plasma-6.6`:
 - `ci.yml` has the `.deb` upload and the `package-test` job; `actionlint` and
   `shellcheck` are clean.
 
-A pager stage is planned separately in [PLAN_PAGER_TEST.md](PLAN_PAGER_TEST.md).
+The pager stage (now stage 6; the session launcher moved to stage 7) is
+described in [PLAN_PAGER_TEST.md](PLAN_PAGER_TEST.md).
 
 Step 4 (the 26.10 run) and step 5 (first GitHub runs) are open.
 
@@ -77,7 +78,7 @@ docker run --rm -v "$PWD":/src ubuntu:26.04 \
 ```
 
 It runs as root in a disposable container and changes system files there
-(stubs, see stage 6). It refuses to run unless `/.dockerenv` exists or
+(stubs, see stage 7). It refuses to run unless `/.dockerenv` exists or
 `CROSSBAR_TEST_DISPOSABLE=1` is set, so nobody runs it on a real machine by
 accident.
 
@@ -86,9 +87,12 @@ failure. Logs and screenshots go to `OUT_DIR` (default `./package-test-out`).
 
 #### Stage 1: install
 
-1. `apt-get update`, then `apt-get install -y ./crossbar-plasma_*.deb` plus
-   the test tools: `kde-cli-tools` (for `kcmshell6`), `dbus`, `python3`,
-   `python3-gi`, `at-spi2-core` and `gir1.2-atspi-2.0` (for stage 5).
+1. `apt-get update`, then `apt-get install -y ./crossbar-plasma_*.deb`. Its
+   `Depends` must declare the pager's `python3`, `python3-dasbus` and
+   `libglib2.0-bin`, and `/usr/bin/python3` must import `dasbus` and `gdbus`
+   be on `PATH` before anything else is installed. Then the test tools:
+   `kde-cli-tools` (for `kcmshell6`), `dbus`, `python3-gi`, `at-spi2-core` and
+   `gir1.2-atspi-2.0` (for stages 5 and 6).
 2. `dpkg -s crossbar-plasma` reports `install ok installed`.
 3. `Depends` pins the Plasma series: contains `kwin-wayland (>= 4:` and
    `kwin-wayland (<< 4:`.
@@ -204,7 +208,11 @@ buttons by their names (`Add column`, `Add above`, `Add below`, `Apply`,
 
 The `.deb` from before the fix fails steps 2, 3 and 4.
 
-#### Stage 6: session launcher
+#### Stage 6: CrossBar Pager on a panel
+
+See [PLAN_PAGER_TEST.md](PLAN_PAGER_TEST.md).
+
+#### Stage 7: session launcher
 
 `crossbar-session` hard-codes `/usr/bin/startplasma-wayland` and
 `/usr/lib/x86_64-linux-gnu/libexec/plasma-dbus-run-session-if-needed`. In the
@@ -266,7 +274,7 @@ under a minute. So about 5 minutes per row, added after the build.
 | Login screen lists **Plasma CrossBar (Wayland)** and logs in | needs a display manager and a real session |
 | Plasma starts through its systemd service with the override | containers have no systemd user session |
 | System Settings shows the CrossBar page inside a real session | stages 4 and 5 test `kcmshell6`, not System Settings' plugin lookup in a session |
-| Pager in a real panel; "Not a CrossBar session" under stock Plasma | needs `plasmashell` |
+| "Not a CrossBar session" under stock Plasma | needs stock KWin running in the same container |
 | Slide animation looks right | KWin's screenshots need OpenGL, which the virtual backend only gets with a DRM device |
 
 ## Assumptions to check
