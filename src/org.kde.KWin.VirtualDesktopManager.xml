@@ -75,5 +75,12 @@
       <arg name="homes" type="au" direction="in"/>
       <annotation name="org.qtproject.QtDBus.QtTypeName.In1" value="QList&lt;uint&gt;"/>
     </method>
+    <method name="addColumn"/>
+    <method name="addDesktopAbove">
+      <arg name="desktopId" type="s" direction="in"/>
+    </method>
+    <method name="addDesktopBelow">
+      <arg name="desktopId" type="s" direction="in"/>
+    </method>
   </interface>
 </node>

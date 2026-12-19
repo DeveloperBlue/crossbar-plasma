@@ -253,6 +253,25 @@ public:
      */
     void setColumnLayout(const QList<uint> &heights, const QList<uint> &homes);
 
+    /**
+     * Add a desktop as a new column at the right end of the column layout.
+     * A plain grid is packed into columns first, as load() does.
+     * Every column keeps the desktop it remembered.
+     * @returns the new desktop, nullptr if we reached the maximum number of desktops
+     */
+    VirtualDesktop *addColumn();
+
+    /**
+     * Add a desktop at the top of the column holding @a desktop. That column's home
+     * desktop stays its home. Otherwise like addColumn().
+     */
+    VirtualDesktop *addDesktopAbove(VirtualDesktop *desktop);
+
+    /**
+     * Add a desktop at the bottom of the column holding @a desktop. Otherwise like addColumn().
+     */
+    VirtualDesktop *addDesktopBelow(VirtualDesktop *desktop);
+
     enum class Direction {
         Up,
         Down,
@@ -334,6 +353,9 @@ public:
      * Remove the virtual desktop identified by id, if it exists
      * difference with setCount is that is possible to remove an arbitrary desktop,
      * not only the last one.
+     * With a column layout the desktop leaves its column, which is removed when it
+     * was the column's only desktop, and an output showing it switches to the
+     * desktop below it in the same column, or above it for the bottom one.
      * @param id the string id of the desktop to remove
      */
     void removeVirtualDesktop(const QString &id);
@@ -580,6 +602,12 @@ private:
     bool isColumnLayoutValid() const;
     uint columnHomeGridRow(int column) const;
     void clearColumnLayout();
+    void packColumnLayout();
+    int columnOfIndex(int index) const;
+    int columnStart(int column) const;
+    VirtualDesktop *addToColumn(VirtualDesktop *neighbour, bool atTop);
+    QList<VirtualDesktop *> rememberedDesktops() const;
+    void restoreRememberedDesktops(const QList<VirtualDesktop *> &desktops);
 
     QList<VirtualDesktop *> m_desktops;
     QPointer<VirtualDesktop> m_current;

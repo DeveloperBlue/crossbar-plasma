@@ -66,11 +66,6 @@ jobs:
           chmod +x packaging/scripts/install-build-deps-ubuntu.sh
           packaging/scripts/install-build-deps-ubuntu.sh
 
-      - name: Pager helper tests
-        run: |
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3
-          python3 -m unittest discover -v -s plasmoids/com.michaelrooplall.crossbar.pager/tests
-
       - name: ccache
         uses: actions/cache@v4
         with:

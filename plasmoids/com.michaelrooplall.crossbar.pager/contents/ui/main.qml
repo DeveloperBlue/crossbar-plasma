@@ -275,34 +275,17 @@ PlasmoidItem {
         }
     }
 
-    // Layout edits print the new state, like a poll
-    Plasma5Support.DataSource {
-        id: editor
-        engine: "executable"
-        onNewData: function (sourceName, data) {
-            var out = data["stdout"] ? String(data["stdout"]).trim() : "";
-            disconnectSource(sourceName);
-            try {
-                var obj = JSON.parse(out);
-                if (obj.error)
-                    console.warn("CrossBar pager: layout edit failed:", obj.error);
-                root.applyPayload(obj);
-            } catch (e) {
-                console.warn("CrossBar pager: layout edit failed", e, out);
-            }
-        }
-    }
-
     function poll() {
         reader.connectSource("/usr/bin/python3 " + helperPath);
     }
 
-    // command: add-column, add-above, add-below or remove (see kwin-desktops.py)
-    function editLayout(command, deskId) {
-        var cmd = "/usr/bin/python3 " + helperPath + " " + command;
+    // method: addColumn, addDesktopAbove, addDesktopBelow or removeDesktop
+    function editLayout(method, deskId) {
+        var cmd = "gdbus call --session -d org.kde.KWin -o /VirtualDesktopManager "
+            + "-m org.kde.KWin.VirtualDesktopManager." + method;
         if (deskId)
             cmd += " '" + String(deskId).replace(/'/g, "") + "'";
-        editor.connectSource(cmd);
+        writer.connectSource(cmd);
     }
 
     Connections {
@@ -324,7 +307,7 @@ PlasmoidItem {
             text: "Remove Virtual Desktop"
             icon.name: "list-remove"
             enabled: !root.notCrossbarSession && !!root.menuDesk && root.desktopList.length > 1
-            onTriggered: root.editLayout("remove", root.menuDesk.id)
+            onTriggered: root.editLayout("removeDesktop", root.menuDesk.id)
         },
         PlasmaCore.Action {
             text: "Configure Virtual Desktops"
@@ -341,19 +324,19 @@ PlasmoidItem {
         PlasmaExtras.MenuItem {
             text: "New Column"
             icon: "go-next"
-            onClicked: root.editLayout("add-column", "")
+            onClicked: root.editLayout("addColumn", "")
         }
         PlasmaExtras.MenuItem {
             text: "Row Above"
             icon: "go-up"
             enabled: !!root.menuDesk
-            onClicked: root.editLayout("add-above", root.menuDesk.id)
+            onClicked: root.editLayout("addDesktopAbove", root.menuDesk.id)
         }
         PlasmaExtras.MenuItem {
             text: "Row Below"
             icon: "go-down"
             enabled: !!root.menuDesk
-            onClicked: root.editLayout("add-below", root.menuDesk.id)
+            onClicked: root.editLayout("addDesktopBelow", root.menuDesk.id)
         }
     }
 
