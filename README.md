@@ -18,13 +18,18 @@ change desktop inside the column you are in. It is built on a fork of
 - **Safe to try.** It installs next to stock KWin. Pick it or stock Plasma at
   the login screen, every time.
 
-> **Status:** early release. Tested on Ubuntu 26.10 (Plasma 6.7.5) only.
+> **Status:** early release. This is the Plasma 6.6 LTS build (KWin 6.6.7),
+> for Ubuntu 26.04 LTS. The Plasma 6.7 build for Ubuntu 26.10 lives on the
+> `crossbar` branch.
 
 ## Requirements
 
-- KDE Plasma 6.7 or newer, on Wayland (X11 is not supported).
-- Ubuntu / Kubuntu 26.10, amd64. Other distributions: see
+- KDE Plasma 6.6, on Wayland (X11 is not supported). The package must match
+  the installed Plasma version.
+- Ubuntu / Kubuntu 26.04 LTS, amd64. Other distributions: see
   [Building](docs/BUILDING.md).
+- With several monitors, all of them switch desktops together: Plasma 6.6
+  has no per-monitor virtual desktops.
 
 ## Install
 

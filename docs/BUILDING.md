@@ -5,7 +5,8 @@ is for people building from source, hacking on CrossBar, or cutting a release.
 
 ## Build from source
 
-Needs Plasma 6.7+ build dependencies. On Ubuntu / Kubuntu 26.10:
+This branch (`crossbar-6.6`) builds against Plasma 6.6. On Ubuntu / Kubuntu
+26.04 LTS:
 
 ```bash
 sudo packaging/scripts/install-build-deps-ubuntu.sh
@@ -84,7 +85,7 @@ Details: [VERIFICATION_PLAN.md](VERIFICATION_PLAN.md).
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| [`ci.yml`](../.github/workflows/ci.yml) | manual, pull requests, called by release | Build and run the autotests on `ubuntu:26.10` |
+| [`ci.yml`](../.github/workflows/ci.yml) | manual, pull requests, called by release | Build and run the autotests on `ubuntu:26.04` |
 | [`release-ubuntu.yml`](../.github/workflows/release-ubuntu.yml) | tag `cb-*`, manual | Runs CI first; if it passes, builds the `.deb`. Tags also publish a GitHub Release |
 
 Manual runs of the release workflow upload the `.deb` as a build artifact

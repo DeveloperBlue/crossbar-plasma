@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Install Ubuntu/Kubuntu build dependencies for CrossBar.
-# Tuned for Ubuntu 26.10 / Plasma 6.7.x. Re-run after distro upgrades.
+# Tuned for Ubuntu 26.04 LTS / Plasma 6.6.x. Re-run after distro upgrades.
 set -euo pipefail
 
 export DEBIAN_FRONTEND=noninteractive

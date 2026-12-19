@@ -4,8 +4,8 @@ on:
   # Expensive KWin build: not on every branch push.
   workflow_dispatch:
   pull_request:
-    branches: [crossbar, main, master]
-  # Release (Ubuntu 26.10) calls this first and only packages if it passes.
+    branches: [crossbar, crossbar-6.6, main, master]
+  # Release (Ubuntu 26.04 LTS) calls this first and only packages if it passes.
   workflow_call:
 
 concurrency:
@@ -18,12 +18,12 @@ env:
   BUILD_DIR: ${{ github.workspace }}/build-ic
 
 jobs:
-  build-ubuntu-2610:
-    name: Build (Ubuntu 26.10 / Plasma 6.7)
+  build-ubuntu-2604:
+    name: Build (Ubuntu 26.04 LTS / Plasma 6.6)
     runs-on: ubuntu-latest
     timeout-minutes: 180
     container:
-      image: ubuntu:26.10
+      image: ubuntu:26.04
       # KWin needs a full userspace; keep default capabilities.
     steps:
       - name: Install git and checkout deps
@@ -49,9 +49,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: ccache-ubuntu2610-${{ hashFiles('CMakeLists.txt', 'src/**/*.cpp', 'src/**/*.h') }}
+          key: ccache-ubuntu2604-${{ hashFiles('CMakeLists.txt', 'src/**/*.cpp', 'src/**/*.h') }}
           restore-keys: |
-            ccache-ubuntu2610-
+            ccache-ubuntu2604-
 
       - name: Configure & build
         env:
