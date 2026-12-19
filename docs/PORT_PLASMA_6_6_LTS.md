@@ -179,12 +179,13 @@ one commit in step 2.
   6.6.4. `v6.6.7` is the right base.
 - Build: clean on the first compile. No warnings in CrossBar files.
 - `testCrossbarColumnLayout`: 7 passed, 0 failed.
-- Upstream `testVirtualDesktop` (integration): 5 passed, 1 skipped (X11 only).
-- Upstream `testVirtualDesktops` (unit): 120 passed, 11 failed, all in
-  `left()`/`right()` from a second row. Expected: CrossBar moves to the target
-  column's remembered row, not the same row. The navigation code and the test
-  are the same on `crossbar`, so it fails the same way there; CI only runs
-  the CrossBar test.
+- Upstream virtual desktop tests: one run reported 5 passed, 1 skipped (X11
+  only); which binary that was is not recorded.
+- Upstream `testVirtualDesktops` (unit): 11 `left()`/`right()` cases failed
+  from a second row. Expected: CrossBar moves to the target column's
+  remembered row, not the same row. Those 11 expectations are now CrossBar's
+  behaviour on both branches, and CI runs this test and `testVirtualDesktop`.
+  (On 6.7 the same cases live in the integration test.)
 - `smoke-crossbar-dbus.sh` against the installed package (`kwin_wayland
   --virtual`): OK. The per-output shim returns the global desktop for a known
   output, an empty string for an unknown one, and ignores unknown outputs on set.
