@@ -128,11 +128,11 @@ the visual checklist in `docs/VERIFICATION_PLAN.md`, plus:
 
 If the port is viable:
 - Make `ci.yml` and `release-ubuntu.yml` a matrix of
-  (Ubuntu 26.04, Plasma 6.6, branch `crossbar-6.6`) and
+  (Ubuntu 26.04, Plasma 6.6, branch `plasma-6.6`) and
   (Ubuntu 26.10, Plasma 6.7, branch `crossbar`). Keep one release per tag,
   with one `.deb` per row.
 - Decide how the two branches stay in sync: develop on `crossbar`, then
-  cherry-pick fixes to `crossbar-6.6`. Settle this before the first release
+  cherry-pick fixes to `plasma-6.6`. Settle this before the first release
   that includes both.
 - Update the README: Requirements and install commands list both releases.
 
@@ -146,7 +146,7 @@ If the port is viable:
 
 ## Findings
 
-Outcome: **viable**. Branch `crossbar-6.6` (worktree `../crossbar-6.6`) is
+Outcome: **viable**. Branch `plasma-6.6` (originally `crossbar-6.6`, worktree `../crossbar-6.6`) is
 `v6.6.7` plus the 14 source commits, a 6.6 shim commit, and the packaging. Only
 KWin 6.6 code and CrossBar's own changes are in it; no 6.7 features came along.
 
@@ -207,7 +207,7 @@ Done on feature branch `crossbar-release-matrix`, merged into `crossbar` by pull
 `ci.yml` takes the image and ref as inputs and builds and package-tests the
 `.deb`, `release-ubuntu.yml` runs CI per row and publishes those tested files
 as one release with both packages, and README and BUILDING describe both
-releases, the tag scheme and the cherry-pick policy. On `crossbar-6.6`,
+releases, the tag scheme and the cherry-pick policy. On `plasma-6.6`,
 `ci.yml` defaults to 26.04 and there is no release workflow, so tags there
 never publish.
 

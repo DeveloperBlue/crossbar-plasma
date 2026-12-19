@@ -4,7 +4,7 @@ on:
   # Expensive KWin build: not on every branch push.
   workflow_dispatch:
   pull_request:
-    branches: [crossbar, crossbar-6.6, main, master]
+    branches: [crossbar, plasma-6.6, main, master]
   # Release calls this once per (Ubuntu, Plasma) row and only packages if it passes.
   workflow_call:
     inputs:
