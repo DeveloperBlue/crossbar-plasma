@@ -510,8 +510,13 @@ QString DesktopsModel::desktopIdAt(int column, int localIndex) const
 
 QString DesktopsModel::createDesktopName() const
 {
-    // Caller inserts the desktop first; count is the 1-based index of the new one.
-    return i18ncp("A numbered name for virtual desktops", "Desktop %1", "Desktop %1", m_desktops.count());
+    const QStringList nameValues = m_names.values();
+    for (int index = 1;; ++index) {
+        const QString desktopName = i18ncp("A numbered name for virtual desktops", "Desktop %1", "Desktop %1", index);
+        if (!nameValues.contains(desktopName)) {
+            return desktopName;
+        }
+    }
 }
 
 void DesktopsModel::createDesktop()
