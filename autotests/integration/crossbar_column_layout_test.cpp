@@ -134,6 +134,19 @@ private Q_SLOTS:
     void loadReplacesStaleLayout();
     void columnLayoutKeepsRowsEntry();
 
+    void addColumn();
+    void addDesktopAboveMovesSpine();
+    void addDesktopBelow();
+    void addPacksPlainGridFirst();
+    void addAtMaximumDoesNothing();
+    void removeFromTwoDesktopColumn();
+    void removeHomeDesktop();
+    void removeOneDesktopColumnKeepsRememberedDesktops();
+    void removeCurrentGoesBelow();
+    void removeCurrentBottomGoesAbove();
+    void removeCurrentOnlyDesktopInColumn();
+    void dbusAddAndRemove(); // Layer B
+
 private:
     struct ClientWindow {
         std::unique_ptr<KWayland::Client::Surface> surface;
@@ -404,6 +417,219 @@ void CrossbarColumnLayoutTest::columnLayoutKeepsRowsEntry()
     QCOMPARE(vds->rows(), 2u);
     QCOMPARE(vds->grid().height(), 2);
     QCOMPARE(desktopsConfig().readEntry("Rows", 0), 2);
+}
+
+void CrossbarColumnLayoutTest::addColumn()
+{
+    auto *vds = VirtualDesktopManager::self();
+    vds->setColumnLayout(kHeights, kHomes);
+    VirtualDesktop *B = desktopAtIndex(1);
+    QVERIFY(vds->setCurrent(B));
+
+    VirtualDesktop *G = vds->addColumn();
+    QVERIFY(G);
+    QCOMPARE(vds->count(), 7u);
+    QCOMPARE(vds->desktops().constLast(), G);
+    QCOMPARE(vds->columnHeights(), (QList<uint>{1, 2, 2, 1, 1}));
+    QCOMPARE(vds->columnHomes(), (QList<uint>{0, 1, 0, 0, 0}));
+    QCOMPARE(vds->grid().at(QPoint(4, 1)), G);
+    // Column 1 still remembers B, the new column starts on the spine
+    QCOMPARE(vds->columnRows(), (QList<uint>{1, 0, 1, 1, 1}));
+    QCOMPARE(vds->currentDesktop(), B);
+}
+
+void CrossbarColumnLayoutTest::addDesktopAboveMovesSpine()
+{
+    auto *vds = VirtualDesktopManager::self();
+    vds->setColumnLayout(kHeights, kHomes);
+    VirtualDesktop *A = desktopAtIndex(0);
+    VirtualDesktop *B = desktopAtIndex(1);
+    VirtualDesktop *C = desktopAtIndex(2);
+    VirtualDesktop *E = desktopAtIndex(4);
+    vds->setColumnRow(1, 0);
+    QVERIFY(vds->setCurrent(E));
+
+    // Column 1's home goes from 1 to 2, so the spine moves down a row
+    VirtualDesktop *G = vds->addDesktopAbove(C);
+    QVERIFY(G);
+    QCOMPARE(vds->desktops().at(1), G);
+    QCOMPARE(vds->desktops().at(2), B);
+    QCOMPARE(vds->columnHeights(), (QList<uint>{1, 3, 2, 1}));
+    QCOMPARE(vds->columnHomes(), (QList<uint>{0, 2, 0, 0}));
+    QCOMPARE(vds->grid().height(), 4);
+    QCOMPARE(vds->grid().at(QPoint(1, 0)), G);
+    QCOMPARE(vds->grid().at(QPoint(0, 2)), A);
+    // Remembered desktops: A, B, E and F, on their new rows
+    QCOMPARE(vds->columnRows(), (QList<uint>{2, 1, 3, 2}));
+    QCOMPARE(vds->currentDesktop(), E);
+}
+
+void CrossbarColumnLayoutTest::addDesktopBelow()
+{
+    auto *vds = VirtualDesktopManager::self();
+    vds->setColumnLayout(kHeights, kHomes);
+    VirtualDesktop *A = desktopAtIndex(0);
+    VirtualDesktop *B = desktopAtIndex(1);
+    vds->setCurrent(A);
+
+    VirtualDesktop *G = vds->addDesktopBelow(B);
+    QVERIFY(G);
+    QCOMPARE(vds->desktops().at(3), G);
+    QCOMPARE(vds->columnHeights(), (QList<uint>{1, 3, 2, 1}));
+    QCOMPARE(vds->columnHomes(), (QList<uint>{0, 1, 0, 0}));
+    QCOMPARE(vds->grid().at(QPoint(1, 2)), G);
+    QCOMPARE(vds->columnRows(), (QList<uint>{1, 1, 1, 1}));
+    QCOMPARE(vds->currentDesktop(), A);
+}
+
+void CrossbarColumnLayoutTest::addPacksPlainGridFirst()
+{
+    auto *vds = VirtualDesktopManager::self();
+    vds->setCount(5);
+    vds->setRows(2);
+    QVERIFY(vds->columnHeights().isEmpty());
+    const auto desktops = vds->desktops();
+
+    VirtualDesktop *F = vds->addColumn();
+    QVERIFY(F);
+    QCOMPARE(vds->desktops(), desktops + QList<VirtualDesktop *>{F});
+    QCOMPARE(vds->columnHeights(), (QList<uint>{2, 2, 1, 1}));
+    QCOMPARE(vds->columnHomes(), (QList<uint>{0, 0, 0, 0}));
+}
+
+void CrossbarColumnLayoutTest::addAtMaximumDoesNothing()
+{
+    auto *vds = VirtualDesktopManager::self();
+    const QList<uint> heights{5, 5, 5, 5, 5};
+    const QList<uint> homes{0, 0, 0, 0, 0};
+    vds->setColumnLayout(heights, homes);
+    QCOMPARE(vds->count(), vds->maximum());
+
+    QVERIFY(!vds->addColumn());
+    QVERIFY(!vds->addDesktopAbove(desktopAtIndex(0)));
+    QVERIFY(!vds->addDesktopBelow(desktopAtIndex(0)));
+    QCOMPARE(vds->count(), vds->maximum());
+    QCOMPARE(vds->columnHeights(), heights);
+    QCOMPARE(vds->columnHomes(), homes);
+}
+
+void CrossbarColumnLayoutTest::removeFromTwoDesktopColumn()
+{
+    auto *vds = VirtualDesktopManager::self();
+    vds->setColumnLayout(kHeights, kHomes);
+    VirtualDesktop *C = desktopAtIndex(2);
+
+    // B sits above column 1's home, so the home index drops to keep C as home
+    vds->removeVirtualDesktop(desktopAtIndex(1));
+    QCOMPARE(vds->count(), 5u);
+    QCOMPARE(vds->columnHeights(), (QList<uint>{1, 1, 2, 1}));
+    QCOMPARE(vds->columnHomes(), (QList<uint>{0, 0, 0, 0}));
+    QCOMPARE(vds->grid().at(QPoint(1, 0)), C);
+}
+
+void CrossbarColumnLayoutTest::removeHomeDesktop()
+{
+    auto *vds = VirtualDesktopManager::self();
+    vds->setColumnLayout(kHeights, kHomes);
+    VirtualDesktop *B = desktopAtIndex(1);
+
+    vds->removeVirtualDesktop(desktopAtIndex(2));
+    QCOMPARE(vds->columnHeights(), (QList<uint>{1, 1, 2, 1}));
+    QCOMPARE(vds->columnHomes(), (QList<uint>{0, 0, 0, 0}));
+    QCOMPARE(vds->grid().at(QPoint(1, 0)), B);
+}
+
+void CrossbarColumnLayoutTest::removeOneDesktopColumnKeepsRememberedDesktops()
+{
+    auto *vds = VirtualDesktopManager::self();
+    vds->setColumnLayout(kHeights, kHomes);
+    VirtualDesktop *E = desktopAtIndex(4);
+    VirtualDesktop *F = desktopAtIndex(5);
+    vds->setColumnRow(2, 2);
+    QVERIFY(vds->setCurrent(F));
+
+    vds->removeVirtualDesktop(desktopAtIndex(0));
+    QCOMPARE(vds->columnHeights(), (QList<uint>{2, 2, 1}));
+    QCOMPARE(vds->columnHomes(), (QList<uint>{1, 0, 0}));
+    // The old column 2 is now column 1 and still remembers E
+    QCOMPARE(vds->grid().at(QPoint(1, 2)), E);
+    QCOMPARE(vds->columnRows(), (QList<uint>{1, 2, 1}));
+    QCOMPARE(vds->currentDesktop(), F);
+}
+
+void CrossbarColumnLayoutTest::removeCurrentGoesBelow()
+{
+    auto *vds = VirtualDesktopManager::self();
+    vds->setColumnLayout(kHeights, kHomes);
+    VirtualDesktop *D = desktopAtIndex(3);
+    VirtualDesktop *E = desktopAtIndex(4);
+    QVERIFY(vds->setCurrent(D));
+
+    vds->removeVirtualDesktop(D);
+    QCOMPARE(vds->currentDesktop(), E);
+    QCOMPARE(vds->columnHeights(), (QList<uint>{1, 2, 1, 1}));
+    QCOMPARE(vds->columnHomes(), (QList<uint>{0, 1, 0, 0}));
+}
+
+void CrossbarColumnLayoutTest::removeCurrentBottomGoesAbove()
+{
+    auto *vds = VirtualDesktopManager::self();
+    vds->setColumnLayout(kHeights, kHomes);
+    VirtualDesktop *D = desktopAtIndex(3);
+    VirtualDesktop *E = desktopAtIndex(4);
+    QVERIFY(vds->setCurrent(E));
+
+    vds->removeVirtualDesktop(E);
+    QCOMPARE(vds->currentDesktop(), D);
+    QCOMPARE(vds->columnHeights(), (QList<uint>{1, 2, 1, 1}));
+}
+
+void CrossbarColumnLayoutTest::removeCurrentOnlyDesktopInColumn()
+{
+    auto *vds = VirtualDesktopManager::self();
+    vds->setColumnLayout(kHeights, kHomes);
+    VirtualDesktop *D = desktopAtIndex(3);
+    VirtualDesktop *E = desktopAtIndex(4);
+    VirtualDesktop *F = desktopAtIndex(5);
+    QVERIFY(vds->setCurrent(D));
+
+    // Once E is gone D is alone in its column, so removing it goes to the next desktop, F
+    vds->removeVirtualDesktop(E);
+    vds->removeVirtualDesktop(D);
+    QCOMPARE(vds->currentDesktop(), F);
+    QCOMPARE(vds->columnHeights(), (QList<uint>{1, 2, 1}));
+    QCOMPARE(vds->columnHomes(), (QList<uint>{0, 1, 0}));
+}
+
+void CrossbarColumnLayoutTest::dbusAddAndRemove()
+{
+    QDBusInterface vdm(kVdmDest, kVdmPath, kVdmIface, QDBusConnection::sessionBus());
+    QVERIFY(vdm.isValid());
+
+    auto *vds = VirtualDesktopManager::self();
+    vds->setColumnLayout(kHeights, kHomes);
+    const QString cId = desktopAtIndex(2)->id();
+    const QString dId = desktopAtIndex(3)->id();
+
+    QDBusReply<void> reply = vdm.call(QStringLiteral("addColumn"));
+    QVERIFY2(reply.isValid(), qPrintable(reply.error().message()));
+    QCOMPARE(vdmGetUIntList(QStringLiteral("columnHeights")), (QList<uint>{1, 2, 2, 1, 1}));
+    const QString newId = vds->desktops().constLast()->id();
+
+    reply = vdm.call(QStringLiteral("addDesktopAbove"), cId);
+    QVERIFY2(reply.isValid(), qPrintable(reply.error().message()));
+    QCOMPARE(vdmGetUIntList(QStringLiteral("columnHeights")), (QList<uint>{1, 3, 2, 1, 1}));
+    QCOMPARE(vdmGetUIntList(QStringLiteral("columnHomes")), (QList<uint>{0, 2, 0, 0, 0}));
+
+    reply = vdm.call(QStringLiteral("addDesktopBelow"), dId);
+    QVERIFY2(reply.isValid(), qPrintable(reply.error().message()));
+    QCOMPARE(vdmGetUIntList(QStringLiteral("columnHeights")), (QList<uint>{1, 3, 3, 1, 1}));
+
+    reply = vdm.call(QStringLiteral("removeDesktop"), newId);
+    QVERIFY2(reply.isValid(), qPrintable(reply.error().message()));
+    QCOMPARE(vdmGetUIntList(QStringLiteral("columnHeights")), (QList<uint>{1, 3, 3, 1}));
+    QCOMPARE(vdmGetUIntList(QStringLiteral("columnHomes")), (QList<uint>{0, 2, 0, 0}));
+    QCOMPARE(vdmGetProperty(QStringLiteral("count")).toUInt(), 8u);
 }
 
 WAYLANDTEST_MAIN(CrossbarColumnLayoutTest)

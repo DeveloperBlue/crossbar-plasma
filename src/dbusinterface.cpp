@@ -452,6 +452,21 @@ void VirtualDesktopManagerDBusInterface::setColumnLayout(const QList<uint> &heig
     m_manager->setColumnLayout(heights, homes);
 }
 
+void VirtualDesktopManagerDBusInterface::addColumn()
+{
+    m_manager->addColumn();
+}
+
+void VirtualDesktopManagerDBusInterface::addDesktopAbove(const QString &desktopId)
+{
+    m_manager->addDesktopAbove(m_manager->desktopForId(desktopId));
+}
+
+void VirtualDesktopManagerDBusInterface::addDesktopBelow(const QString &desktopId)
+{
+    m_manager->addDesktopBelow(m_manager->desktopForId(desktopId));
+}
+
 QString VirtualDesktopManagerDBusInterface::currentOnOutput(const QString &outputName) const
 {
     LogicalOutput *output = workspace()->findOutput(outputName);

@@ -4,6 +4,8 @@ Goal: move the layout editing behind the CrossBar Pager's right-click menu
 out of the pager and into KWin. The pager then makes one D-Bus call per menu
 item, and KWin keeps the column layout and each column's memory itself.
 
+Status: steps 1–7 are done; the steps under "After" are left.
+
 ## Background
 
 Commit `b6c77ec8fa` added the menu:

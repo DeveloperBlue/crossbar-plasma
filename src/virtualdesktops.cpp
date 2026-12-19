@@ -524,13 +524,37 @@ void VirtualDesktopManager::removeVirtualDesktop(VirtualDesktop *desktop)
     }
 
     const int i = m_desktops.indexOf(desktop);
+
+    const bool columnLayout = isColumnLayoutValid();
+    QList<VirtualDesktop *> remembered;
+    VirtualDesktop *newDesktop = nullptr;
+    if (columnLayout) {
+        remembered = rememberedDesktops();
+        const int column = columnOfIndex(i);
+        const uint local = uint(i - columnStart(column));
+        const uint height = m_columnHeights.at(column);
+        if (height == 1) {
+            m_columnHeights.remove(column);
+            m_columnHomes.remove(column);
+        } else {
+            newDesktop = m_desktops.at(local + 1 < height ? i + 1 : i - 1);
+            m_columnHeights[column] = height - 1;
+            if (local < m_columnHomes.at(column)) {
+                m_columnHomes[column] -= 1;
+            }
+            m_columnHomes[column] = std::min(m_columnHomes.at(column), height - 2);
+        }
+    }
+
     m_desktops.remove(i);
 
     for (int j = i; j < m_desktops.count(); ++j) {
         m_desktops[j]->setX11DesktopNumber(j + 1);
     }
 
-    VirtualDesktop *newDesktop = (i < m_desktops.count()) ? m_desktops.at(i) : m_desktops.constLast();
+    if (!newDesktop) {
+        newDesktop = (i < m_desktops.count()) ? m_desktops.at(i) : m_desktops.constLast();
+    }
 
     for (const auto &[output, currentDesktop] : m_currentDesktops.asKeyValueRange()) {
         if (currentDesktop != desktop) {
@@ -541,6 +565,10 @@ void VirtualDesktopManager::removeVirtualDesktop(VirtualDesktop *desktop)
     }
 
     updateLayout();
+    if (columnLayout) {
+        restoreRememberedDesktops(remembered);
+        Q_EMIT columnLayoutChanged();
+    }
     save();
 
     Q_EMIT desktopRemoved(desktop);
@@ -804,6 +832,128 @@ void VirtualDesktopManager::setColumnLayout(const QList<uint> &heights, const QL
     }
 }
 
+// Packs the desktops in order into columns of m_rows, home on top, as the settings page does.
+void VirtualDesktopManager::packColumnLayout()
+{
+    const uint rows = std::max(m_rows, 1u);
+    m_columnHeights.clear();
+    m_columnHomes.clear();
+    for (uint remaining = count(); remaining > 0;) {
+        const uint height = std::min(rows, remaining);
+        m_columnHeights.append(height);
+        m_columnHomes.append(0);
+        remaining -= height;
+    }
+}
+
+int VirtualDesktopManager::columnOfIndex(int index) const
+{
+    int end = 0;
+    for (int column = 0; column < m_columnHeights.size(); ++column) {
+        end += int(m_columnHeights.at(column));
+        if (index < end) {
+            return column;
+        }
+    }
+    return -1;
+}
+
+int VirtualDesktopManager::columnStart(int column) const
+{
+    int start = 0;
+    for (int x = 0; x < column; ++x) {
+        start += int(m_columnHeights.at(x));
+    }
+    return start;
+}
+
+VirtualDesktop *VirtualDesktopManager::addColumn()
+{
+    return addToColumn(nullptr, false);
+}
+
+VirtualDesktop *VirtualDesktopManager::addDesktopAbove(VirtualDesktop *desktop)
+{
+    return desktop ? addToColumn(desktop, true) : nullptr;
+}
+
+VirtualDesktop *VirtualDesktopManager::addDesktopBelow(VirtualDesktop *desktop)
+{
+    return desktop ? addToColumn(desktop, false) : nullptr;
+}
+
+// Adds a desktop to the end of @p neighbour's column, or as a new column when @p neighbour is null.
+VirtualDesktop *VirtualDesktopManager::addToColumn(VirtualDesktop *neighbour, bool atTop)
+{
+    if (count() >= maximum()) {
+        return nullptr;
+    }
+    if (neighbour && !m_desktops.contains(neighbour)) {
+        return nullptr;
+    }
+
+    if (!isColumnLayoutValid()) {
+        m_columnRows.clear();
+        packColumnLayout();
+        updateLayout();
+    }
+    const QList<VirtualDesktop *> remembered = rememberedDesktops();
+
+    uint position = count();
+    if (neighbour) {
+        const int column = columnOfIndex(m_desktops.indexOf(neighbour));
+        position = columnStart(column) + (atTop ? 0 : m_columnHeights.at(column));
+        m_columnHeights[column] += 1;
+        if (atTop) {
+            m_columnHomes[column] += 1;
+        }
+    } else {
+        m_columnHeights.append(1);
+        m_columnHomes.append(0);
+    }
+
+    VirtualDesktop *desktop = createVirtualDesktop(position);
+    restoreRememberedDesktops(remembered);
+    Q_EMIT columnLayoutChanged();
+    save();
+    return desktop;
+}
+
+QList<VirtualDesktop *> VirtualDesktopManager::rememberedDesktops() const
+{
+    QList<VirtualDesktop *> desktops;
+    for (int column = 0; column < m_columnRows.size(); ++column) {
+        if (VirtualDesktop *vd = m_grid.at(QPoint(column, int(m_columnRows.at(column))))) {
+            desktops.append(vd);
+        }
+    }
+    return desktops;
+}
+
+// Points each column at the desktop it remembered, wherever that desktop's row is now.
+// Columns whose desktop is gone go back to their home row.
+void VirtualDesktopManager::restoreRememberedDesktops(const QList<VirtualDesktop *> &desktops)
+{
+    QList<uint> rows;
+    for (int column = 0; column < m_grid.width(); ++column) {
+        rows.append(columnHomeGridRow(column));
+    }
+    QList<VirtualDesktop *> keep = desktops;
+    if (!m_currentDesktops.empty()) {
+        keep.append(currentDesktop());
+    }
+    for (VirtualDesktop *desktop : std::as_const(keep)) {
+        const QPoint coords = m_grid.gridCoords(desktop);
+        if (coords.x() >= 0 && coords.x() < rows.size()) {
+            rows[coords.x()] = uint(coords.y());
+        }
+    }
+    if (rows != m_columnRows) {
+        m_columnRows = rows;
+        Q_EMIT columnRowsChanged();
+    }
+}
+
 void VirtualDesktopManager::updateLayout()
 {
     if (!m_columnHeights.isEmpty() && !isColumnLayoutValid()) {
@@ -1013,19 +1163,11 @@ void VirtualDesktopManager::load()
         }
     }
 
-    // No saved column layout, or one that no longer fits the desktops: pack the
-    // desktops in order into columns of m_rows, home on top, as the settings page
-    // does. The desktop order and the Rows entry stay as stock KWin left them.
+    // No saved column layout, or one that no longer fits the desktops: pack them into
+    // columns. The desktop order and the Rows entry stay as stock KWin left them.
     if (!isColumnLayoutValid()) {
-        m_columnHeights.clear();
-        m_columnHomes.clear();
         m_columnRows.clear();
-        for (uint remaining = count(); remaining > 0;) {
-            const uint height = std::min(m_rows, remaining);
-            m_columnHeights.append(height);
-            m_columnHomes.append(0);
-            remaining -= height;
-        }
+        packColumnLayout();
     }
 
     updateLayout();

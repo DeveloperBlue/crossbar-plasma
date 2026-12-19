@@ -276,6 +276,18 @@ public Q_SLOTS:
      * Empty lists clear the layout and restore rectangular rows.
      */
     void setColumnLayout(const QList<uint> &heights, const QList<uint> &homes);
+    /**
+     * Add a desktop as a new column at the right end.
+     */
+    void addColumn();
+    /**
+     * Add a desktop at the top of the column holding @p desktopId.
+     */
+    void addDesktopAbove(const QString &desktopId);
+    /**
+     * Add a desktop at the bottom of the column holding @p desktopId.
+     */
+    void addDesktopBelow(const QString &desktopId);
 
 private:
     VirtualDesktopManager *m_manager;
