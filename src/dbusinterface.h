@@ -265,8 +265,8 @@ public Q_SLOTS:
      */
     QString currentOnOutput(const QString &outputName) const;
     /**
-     * Switch @p outputName to @p desktopId without changing other outputs
-     * when per-output virtual desktops are enabled.
+     * Switch to @p desktopId if @p outputName is a known output.
+     * KWin 6.6 has no per-output virtual desktops, so all outputs switch.
      */
     void setCurrentOnOutput(const QString &desktopId, const QString &outputName);
     /**

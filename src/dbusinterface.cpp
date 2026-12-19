@@ -441,27 +441,26 @@ void VirtualDesktopManagerDBusInterface::setColumnLayout(const QList<uint> &heig
     m_manager->setColumnLayout(heights, homes);
 }
 
+// KWin 6.6 has a single current desktop shared by all outputs; the output name is only validated.
 QString VirtualDesktopManagerDBusInterface::currentOnOutput(const QString &outputName) const
 {
-    LogicalOutput *output = workspace()->findOutput(outputName);
-    if (!output) {
+    if (!workspace()->findOutput(outputName)) {
         return {};
     }
-    VirtualDesktop *desktop = m_manager->currentDesktop(output);
+    VirtualDesktop *desktop = m_manager->currentDesktop();
     return desktop ? desktop->id() : QString();
 }
 
 void VirtualDesktopManagerDBusInterface::setCurrentOnOutput(const QString &desktopId, const QString &outputName)
 {
-    LogicalOutput *output = workspace()->findOutput(outputName);
-    if (!output) {
+    if (!workspace()->findOutput(outputName)) {
         return;
     }
     VirtualDesktop *vd = m_manager->desktopForId(desktopId);
     if (!vd) {
         return;
     }
-    m_manager->setCurrent(vd, output);
+    m_manager->setCurrent(vd);
 }
 
 void VirtualDesktopManagerDBusInterface::createDesktop(uint position, const QString &name)
