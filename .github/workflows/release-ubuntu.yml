@@ -1,14 +1,11 @@
-name: Release (Ubuntu 26.04 LTS)
+name: Package (Ubuntu 26.04 LTS)
+
+# Releases are published from the crossbar branch, whose release workflow builds
+# this branch from tag plasma6.6/<tag>. This workflow only builds the 26.04 .deb
+# as an artifact on manual runs, so tags on this branch never publish.
 
 on:
-  push:
-    tags:
-      - 'cb-*'
-  # Manual runs build and upload the .deb artifact; only tags publish a Release.
   workflow_dispatch:
-
-permissions:
-  contents: write
 
 env:
   CCACHE_DIR: ${{ github.workspace }}/.ccache
@@ -72,38 +69,6 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: crossbar-plasma-ubuntu-2604
+          name: crossbar-plasma-ubuntu2604
           path: dist/*.deb
           if-no-files-found: error
-
-      - name: Create GitHub Release
-        if: github.ref_type == 'tag'
-        uses: softprops/action-gh-release@v2
-        with:
-          name: CrossBar ${{ github.ref_name }}
-          generate_release_notes: true
-          body: |
-            ## Ubuntu 26.04 LTS / Plasma 6.6
-
-            Install:
-
-            ```bash
-            sudo apt install ./crossbar-plasma_*.deb
-            ```
-
-            Then log out and pick **Plasma CrossBar (Wayland)** at the login screen.
-
-            Go back to stock KWin: log out and pick **Plasma (Wayland)**.
-            The CrossBar session writes nothing persistent.
-            Advanced (CrossBar in every login): `crossbar enable` / `crossbar disable`.
-
-            A fresh install behaves like a plain desktop grid with per-column
-            row memory. Build irregular columns in System Settings, Virtual Desktops.
-            Stock KWin ignores a saved CrossBar layout and re-flows the desktops
-            into a plain grid.
-
-            Includes the CrossBar Pager plasmoid (add it to a panel if you want it).
-            Other distributions: see docs/BUILDING.md.
-          files: dist/*.deb
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

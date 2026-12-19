@@ -5,7 +5,7 @@ stays on the system.
 
 | Script | Purpose |
 |---|---|
-| `scripts/install-build-deps-ubuntu.sh` | apt deps (Ubuntu 26.04 LTS) |
+| `scripts/install-build-deps-ubuntu.sh` | apt deps (26.10 on `crossbar`, 26.04 LTS on `crossbar-6.6`) |
 | `scripts/build.sh` | cmake + ninja → `build-ic/` |
 | `scripts/build-deb.sh` | install + `dpkg-deb` → `dist/*.deb` |
 | `scripts/smoke-crossbar-dbus.sh` | Layer B: live D-Bus fixture smoke |

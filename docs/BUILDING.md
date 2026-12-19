@@ -5,8 +5,15 @@ is for people building from source, hacking on CrossBar, or cutting a release.
 
 ## Build from source
 
-This branch (`crossbar-6.6`) builds against Plasma 6.6. On Ubuntu / Kubuntu
-26.04 LTS:
+CrossBar is a full KWin build, so it must match the installed Plasma version.
+Build from the branch for your release:
+
+| Branch | Based on | For |
+|---|---|---|
+| `crossbar` | KWin 6.7.5 | Ubuntu / Kubuntu 26.10 (Plasma 6.7) |
+| `crossbar-6.6` | KWin 6.6.7 | Ubuntu / Kubuntu 26.04 LTS (Plasma 6.6) |
+
+On Ubuntu / Kubuntu:
 
 ```bash
 sudo packaging/scripts/install-build-deps-ubuntu.sh
@@ -85,16 +92,38 @@ Details: [VERIFICATION_PLAN.md](VERIFICATION_PLAN.md).
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| [`ci.yml`](../.github/workflows/ci.yml) | manual, pull requests, called by release | Build and run the autotests on `ubuntu:26.04` |
-| [`release-ubuntu.yml`](../.github/workflows/release-ubuntu.yml) | tag `cb-*`, manual | Runs CI first; if it passes, builds the `.deb`. Tags also publish a GitHub Release |
+| [`ci.yml`](../.github/workflows/ci.yml) | manual, pull requests, called by release | Build and run the autotests. Pull requests build on the branch's own Ubuntu release (`ubuntu:26.10` on `crossbar`, `ubuntu:26.04` on `crossbar-6.6`) |
+| `release-ubuntu.yml` on `crossbar` | tag `cb-*`, manual | For each row (26.10 / Plasma 6.7 from `crossbar`, 26.04 LTS / Plasma 6.6 from `crossbar-6.6`), runs CI and builds the `.deb`. Tags publish one GitHub Release with both packages |
+| [`release-ubuntu.yml`](../.github/workflows/release-ubuntu.yml) on `crossbar-6.6` | manual | Runs CI and builds the 26.04 `.deb` as an artifact. Never publishes |
 
-Manual runs of the release workflow upload the `.deb` as a build artifact
-without publishing, which is the way to test exactly what a release would ship.
+The release workflow lives on `crossbar` and builds both branches. Manual runs
+upload the `.deb` files as build artifacts without publishing, which is the way
+to test exactly what a release would ship. A manual run builds the 6.6 row from
+the `lts-ref` input (default: branch `crossbar-6.6`).
 
-To cut a release: bump [`packaging/VERSION`](../packaging/VERSION), then
+### Keeping the two branches in sync
+
+Develop on `crossbar`, then cherry-pick each change onto `crossbar-6.6`. Files
+outside `src/` and `autotests/` (packaging, pager, docs, CI) normally apply
+unchanged. KWin code may need adapting, because 6.6 has a single current
+desktop (no per-output virtual desktops) and a single `SlideEffect` (no
+`SlideEffectScreen`). See [PORT_PLASMA_6_6_LTS.md](PORT_PLASMA_6_6_LTS.md).
+
+Keep these different per branch: the KWin version in `CMakeLists.txt`, the
+`ubuntu:` image and labels in `ci.yml` defaults, and `PROJECT_DEP_VERSION` on
+`crossbar-6.6` (Ubuntu 26.04 ships some Plasma libraries at 6.6.4).
+
+### Cutting a release
+
+Bump [`packaging/VERSION`](../packaging/VERSION) on both branches, then tag
+both. Push the 6.6 tag first: the release for `cb-X` builds the 6.6 package
+from `plasma6.6/cb-X`, and that tag does not match `cb-*`, so it starts no
+workflow of its own.
 
 ```bash
-git tag -s cb-0.1.0
+git tag -s plasma6.6/cb-0.1.0 crossbar-6.6
+git tag -s cb-0.1.0 crossbar
+git push origin plasma6.6/cb-0.1.0
 git push origin cb-0.1.0
 ```
 
