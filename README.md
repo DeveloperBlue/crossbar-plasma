@@ -18,21 +18,40 @@ change desktop inside the column you are in. It is built on a fork of
 - **Safe to try.** It installs next to stock KWin. Pick it or stock Plasma at
   the login screen, every time.
 
-> **Status:** early release. Tested on Ubuntu 26.10 (Plasma 6.7.5) only.
+> **Status:** early release. Tested on Ubuntu 26.10 (Plasma 6.7.5). The
+> Ubuntu 26.04 LTS build (Plasma 6.6.7) passes the automated checks; desktop
+> testing on 26.04 is in progress.
 
 ## Requirements
 
-- KDE Plasma 6.7 or newer, on Wayland (X11 is not supported).
-- Ubuntu / Kubuntu 26.10, amd64. Other distributions: see
-  [Building](docs/BUILDING.md).
+- KDE Plasma on Wayland (X11 is not supported), amd64.
+- One of these Ubuntu / Kubuntu releases. Each has its own package, because a
+  CrossBar build only runs on the Plasma version it was built for:
+
+  | Ubuntu / Kubuntu | Plasma | Package name ends in |
+  |---|---|---|
+  | 26.04 LTS | 6.6 | `_ubuntu26.04_amd64.deb` |
+  | 26.10 | 6.7 | `_ubuntu26.10_amd64.deb` |
+
+- Other distributions: see [Building](docs/BUILDING.md).
+
+On Plasma 6.6 all monitors switch desktops together, because 6.6 has no
+per-monitor virtual desktops.
 
 ## Install
 
-Download the latest `.deb` from [Releases](https://github.com/DeveloperBlue/crossbar-plasma/releases), then:
+Download the `.deb` for your release from [Releases](https://github.com/DeveloperBlue/crossbar-plasma/releases), then:
 
 ```bash
-sudo apt install ./crossbar-plasma_*.deb
+# Ubuntu / Kubuntu 26.04 LTS
+sudo apt install ./crossbar-plasma_*_ubuntu26.04_amd64.deb
+
+# Ubuntu / Kubuntu 26.10
+sudo apt install ./crossbar-plasma_*_ubuntu26.10_amd64.deb
 ```
+
+apt refuses the package for the other release, so picking the wrong one is
+harmless.
 
 Log out, choose **Plasma CrossBar (Wayland)** on the login screen, and log in.
 That's it. Your login screen remembers your last choice.

@@ -144,23 +144,77 @@ If the port is viable:
 | large rewrite in `slide.cpp` or `virtualdesktops.cpp` | consider dropping the Slide change on 6.6 (two-axis animation is cosmetic) and keep only the core and settings page |
 | 6.6 lacks an API we rely on | list it here, then decide between a compatibility shim and dropping that feature on 6.6 |
 
-## Findings (fill in during the port)
+## Findings
+
+Outcome: **viable**. Branch `crossbar-6.6` (worktree `../crossbar-6.6`) is
+`v6.6.7` plus the 14 source commits, a 6.6 shim commit, and the packaging. Only
+KWin 6.6 code and CrossBar's own changes are in it; no 6.7 features came along.
+
+One cause explains almost all the work: KWin 6.7 added **per-output virtual
+desktops** (`m_currentDesktops` keyed by `LogicalOutput*`, an `output` argument
+on `setCurrent` and `currentChanged`, and a per-screen `SlideEffectScreen`).
+KWin 6.6 has a single `m_current` and a single `SlideEffect`. CrossBar only
+touched that API lightly, so a shim was enough and nothing had to be dropped.
 
 | File | Conflict? | Cause | Fix and effort |
 |---|---|---|---|
-| `src/virtualdesktops.cpp` | | | |
-| `src/virtualdesktops.h` | | | |
-| `src/dbusinterface.cpp/.h` | | | |
-| `src/plugins/slide/slide.cpp/.h` | | | |
-| `src/kcms/desktop/desktopsmodel.cpp/.h` | | | |
-| `src/kcms/desktop/ui/main.qml` | | | |
-| `autotests/integration/*` | | | |
-| build dependencies | | | |
+| `src/virtualdesktops.cpp` | yes, 1 hunk in `setCurrent` | 6.7 per-output `setCurrent` | call `syncColumnRowFromDesktop()` in 6.6's single-desktop `setCurrent`; `updateLayout` checks `m_current` instead of `m_currentDesktops`. Navigation code is otherwise identical to `crossbar`. Small |
+| `src/virtualdesktops.h` | yes, 3 hunks | 6.7 per-output members and `perOutputVirtualDesktopsChanged` signal next to ours | keep 6.6 members, add ours. Trivial |
+| `src/dbusinterface.cpp/.h` | no textual conflict, but did not compile | `currentOnOutput` / `setCurrentOnOutput` used `currentDesktop(output)` and `setCurrent(vd, output)` | same D-Bus signature; validate the output name, then read or set the global current desktop (all outputs switch together on 6.6). Small, separate commit |
+| `src/plugins/slide/slide.cpp/.h` | yes, 2 hunks | our hunks were in 6.7's `SlideEffectScreen` | move them to 6.6's `SlideEffect`; `effects->currentDesktop(m_screen)` becomes `effects->currentDesktop()`. Small; two-axis remap kept |
+| `src/kcms/desktop/desktopsmodel.cpp/.h` | yes, 3 hunks | formatting only: 6.7 reformatted the D-Bus watcher lambda | keep 6.6 layout, insert ours; identical to `crossbar` apart from whitespace. Trivial |
+| `src/kcms/desktop/ui/main.qml` | no | | QML loads on 6.6 without errors (`kcmshell6`, headless) |
+| `autotests/integration/*` | yes, `CMakeLists.txt` | 6.6 `integrationTest()` has no `PROPERTIES` argument (would be passed as link libraries), and keeps `HAVE_EI_EVENT_SYNC` | keep libei optional, drop `PROPERTIES RUN_SERIAL TRUE`, keep 6.6's `HAVE_EI_EVENT_SYNC`. The test itself needed no change. Trivial |
+| build dependencies | n/a | KWin 6.6.7 requires KDecoration3 6.6.7, Ubuntu 26.04 ships 6.6.4 | `PROJECT_DEP_VERSION` set to 6.6.4, the same as Ubuntu's own `relax-plasma-internal-build-deps.patch`. `apt-get build-dep kwin-wayland` works unchanged. No private Qt header problems |
+
+The step 1 fallback `git diff v6.7.5 crossbar` is wrong: `v6.7.5` is not an
+ancestor of `crossbar`, so it would also revert upstream 6.7.5 changes. Use
+`git diff ab7df7ccb7 crossbar`. Commits that mix source with packaging were
+applied source-only (`format-patch -- src autotests`); the rest came over in
+one commit in step 2.
+
+### Steps 2 to 4 (in an `ubuntu:26.04` container)
+
+- Archive: KWin `4:6.6.7-0ubuntu0.1`, Qt 6.10.2, Frameworks 6.24, KDecoration3
+  6.6.4. `v6.6.7` is the right base.
+- Build: clean on the first compile. No warnings in CrossBar files.
+- `testCrossbarColumnLayout`: 7 passed, 0 failed.
+- Upstream `testVirtualDesktop` (integration): 5 passed, 1 skipped (X11 only).
+- Upstream `testVirtualDesktops` (unit): 120 passed, 11 failed, all in
+  `left()`/`right()` from a second row. Expected: CrossBar moves to the target
+  column's remembered row, not the same row. The navigation code and the test
+  are the same on `crossbar`, so it fails the same way there; CI only runs
+  the CrossBar test.
+- `smoke-crossbar-dbus.sh` against the installed package (`kwin_wayland
+  --virtual`): OK. The per-output shim returns the global desktop for a known
+  output, an empty string for an unknown one, and ignores unknown outputs on set.
+- `build-deb.sh`: `crossbar-plasma_0.1.0+kwin6.6.7-1_ubuntu26.04_amd64.deb`,
+  4.7 MB, installs with `apt` on a clean 26.04 container.
+- Bug found, also on `crossbar`: Ubuntu's kwin has epoch 4, so the old
+  `Depends: kwin-wayland (>= 6.6.7)` accepted any Ubuntu kwin, including the
+  wrong Plasma series. Both branches now depend on `>= 4:<version>` and
+  `<< 4:<next minor>~`.
+- Cosmetic, also on `crossbar`: the layout builder logs QML binding loops
+  (`main.qml` lines 223 and 375).
+
+### Step 5
+
+Not done: needs a real Kubuntu 26.04 install or VM.
+
+### Step 6
+
+Prepared on branch `crossbar-release-matrix` (off `crossbar`, not merged):
+`ci.yml` takes the image and ref as inputs, `release-ubuntu.yml` runs CI and
+packaging per row and publishes one release with both packages, and README and
+BUILDING describe both releases, the tag scheme and the cherry-pick policy. On
+`crossbar-6.6`, `ci.yml` defaults to 26.04 and the release workflow only
+builds artifacts on manual runs, so tags there never publish.
 
 ## Assumptions to check
 
 - The Kubuntu 26.04 archive currently carries KWin 6.6.x (6.6.4 at release,
   newer through updates). Pick the tag that matches what is in the archive
-  at build time, not always `v6.6.7`.
+  at build time, not always `v6.6.7`. Checked: the archive has 6.6.7.
 - Docker or a 26.04 VM is available. Without one, the CI container
-  (`ubuntu:26.04`) can run steps 3 and 4 instead.
+  (`ubuntu:26.04`) can run steps 3 and 4 instead. Checked: steps 3 and 4 ran
+  in Docker.

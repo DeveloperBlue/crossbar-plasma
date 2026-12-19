@@ -4,12 +4,29 @@ on:
   # Expensive KWin build: not on every branch push.
   workflow_dispatch:
   pull_request:
-    branches: [crossbar, main, master]
-  # Release (Ubuntu 26.10) calls this first and only packages if it passes.
+    branches: [crossbar, crossbar-6.6, main, master]
+  # Release calls this once per (Ubuntu, Plasma) row and only packages if it passes.
   workflow_call:
+    inputs:
+      ref:
+        description: Git ref to build (empty = the triggering ref)
+        type: string
+        default: ''
+      image:
+        description: Ubuntu container image
+        type: string
+        default: ubuntu:26.10
+      label:
+        description: Row label shown in job names
+        type: string
+        default: Ubuntu 26.10 / Plasma 6.7
+      cache-key:
+        description: ccache key prefix for this row
+        type: string
+        default: ubuntu2610
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ inputs.cache-key || 'default' }}
   cancel-in-progress: true
 
 env:
@@ -18,13 +35,16 @@ env:
   BUILD_DIR: ${{ github.workspace }}/build-ic
 
 jobs:
-  build-ubuntu-2610:
-    name: Build (Ubuntu 26.10 / Plasma 6.7)
+  build:
+    # pull_request and workflow_dispatch have no inputs; fall back to this branch's row.
+    name: Build (${{ inputs.label || 'Ubuntu 26.10 / Plasma 6.7' }})
     runs-on: ubuntu-latest
     timeout-minutes: 180
     container:
-      image: ubuntu:26.10
+      image: ${{ inputs.image || 'ubuntu:26.10' }}
       # KWin needs a full userspace; keep default capabilities.
+    env:
+      CACHE_KEY: ccache-${{ inputs.cache-key || 'ubuntu2610' }}
     steps:
       - name: Install git and checkout deps
         run: |
@@ -35,6 +55,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.ref }}
           fetch-depth: 1
 
       - name: git safe.directory
@@ -49,9 +70,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: ccache-ubuntu2610-${{ hashFiles('CMakeLists.txt', 'src/**/*.cpp', 'src/**/*.h') }}
+          key: ${{ env.CACHE_KEY }}-${{ hashFiles('CMakeLists.txt', 'src/**/*.cpp', 'src/**/*.h') }}
           restore-keys: |
-            ccache-ubuntu2610-
+            ${{ env.CACHE_KEY }}-
 
       - name: Configure & build
         env:
@@ -87,7 +108,8 @@ jobs:
           set -euo pipefail
           command -v dbus-run-session >/dev/null
           # Wayland compositor tests need a private runtime dir (CI containers omit it).
-          export XDG_RUNTIME_DIR="$(mktemp -d /tmp/xdg-runtime-XXXXXX)"
+          XDG_RUNTIME_DIR="$(mktemp -d /tmp/xdg-runtime-XXXXXX)"
+          export XDG_RUNTIME_DIR
           chmod 700 "$XDG_RUNTIME_DIR"
           # Reconfigure existing build tree with tests; build only this binary (+ deps).
           cmake "$GITHUB_WORKSPACE" -B "$BUILD_DIR" -DBUILD_TESTING=ON
