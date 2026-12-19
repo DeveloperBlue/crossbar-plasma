@@ -118,23 +118,60 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Build autotests
+        id: build-tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Reconfigure existing build tree with tests; build only these binaries (+ deps).
+          cmake "$GITHUB_WORKSPACE" -B "$BUILD_DIR" -DBUILD_TESTING=ON
+          cmake --build "$BUILD_DIR" -j"$(nproc)" \
+            --target testCrossbarColumnLayout testVirtualDesktop testVirtualDesktops
+          for test in testCrossbarColumnLayout testVirtualDesktop testVirtualDesktops; do
+            test -x "$BUILD_DIR/bin/$test"
+          done
+
+      # The test steps below run even when an earlier one fails, so each result shows.
       - name: "Layers A+B: CrossBar column layout and D-Bus autotest"
+        if: ${{ !cancelled() && steps.build-tests.outcome == 'success' }}
         shell: bash
         env:
           LANG: C.UTF-8
           LC_ALL: C.UTF-8
         run: |
           set -euo pipefail
-          command -v dbus-run-session >/dev/null
           # Wayland compositor tests need a private runtime dir (CI containers omit it).
           XDG_RUNTIME_DIR="$(mktemp -d /tmp/xdg-runtime-XXXXXX)"
           export XDG_RUNTIME_DIR
           chmod 700 "$XDG_RUNTIME_DIR"
-          # Reconfigure existing build tree with tests; build only this binary (+ deps).
-          cmake "$GITHUB_WORKSPACE" -B "$BUILD_DIR" -DBUILD_TESTING=ON
-          cmake --build "$BUILD_DIR" --target testCrossbarColumnLayout -j"$(nproc)"
-          test -x "$BUILD_DIR/bin/testCrossbarColumnLayout"
           dbus-run-session -- "$BUILD_DIR/bin/testCrossbarColumnLayout"
+
+      - name: "Stock: virtual desktop integration test"
+        if: ${{ !cancelled() && steps.build-tests.outcome == 'success' }}
+        shell: bash
+        env:
+          LANG: C.UTF-8
+          LC_ALL: C.UTF-8
+        run: |
+          set -euo pipefail
+          XDG_RUNTIME_DIR="$(mktemp -d /tmp/xdg-runtime-XXXXXX)"
+          export XDG_RUNTIME_DIR
+          chmod 700 "$XDG_RUNTIME_DIR"
+          dbus-run-session -- "$BUILD_DIR/bin/testVirtualDesktop"
+
+      - name: "Stock: VirtualDesktopManager unit test"
+        if: ${{ !cancelled() && steps.build-tests.outcome == 'success' }}
+        shell: bash
+        env:
+          LANG: C.UTF-8
+          LC_ALL: C.UTF-8
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          set -euo pipefail
+          XDG_RUNTIME_DIR="$(mktemp -d /tmp/xdg-runtime-XXXXXX)"
+          export XDG_RUNTIME_DIR
+          chmod 700 "$XDG_RUNTIME_DIR"
+          dbus-run-session -- "$BUILD_DIR/bin/testVirtualDesktops"
 
   # Installs the deb from `build` into a fresh container and tests the installed
   # result (docs/PLAN_PACKAGE_TEST.md). Screenshots of the settings page are in

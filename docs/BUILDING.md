@@ -74,7 +74,8 @@ The pager can be installed into your profile with
 
 | Layer | What | How |
 |---|---|---|
-| A + B | Column layout, navigation, and the D-Bus API on a 1-2-2-1 fixture | `testCrossbarColumnLayout` (runs in CI) |
+| A + B | Column layout, navigation, adding and removing desktops, and the D-Bus API on a 1-2-2-1 fixture | `testCrossbarColumnLayout` (runs in CI) |
+| Stock | KWin's own virtual desktop tests, which cover the plain grid | `testVirtualDesktop`, `testVirtualDesktops` (run in CI) |
 | Smoke | Same fixture against a live session | `packaging/scripts/smoke-crossbar-dbus.sh` |
 | Package | Installs the `.deb` in a clean container; navigation through the real shortcut slots, the per-output D-Bus calls, the settings page (with screenshots, and driven through its accessibility tree) and the session launcher | `packaging/scripts/test-package.sh` (runs in CI) |
 | C | Visual checklist | `packaging/scripts/verify-crossbar-visual.sh` |
@@ -83,8 +84,10 @@ Locally:
 
 ```bash
 cmake -S . -B build-ic -DBUILD_TESTING=ON
-cmake --build build-ic --target testCrossbarColumnLayout
+cmake --build build-ic --target testCrossbarColumnLayout testVirtualDesktop testVirtualDesktops
 dbus-run-session -- build-ic/bin/testCrossbarColumnLayout
+dbus-run-session -- build-ic/bin/testVirtualDesktop
+QT_QPA_PLATFORM=offscreen dbus-run-session -- build-ic/bin/testVirtualDesktops
 ```
 
 The package test changes system files, so run it in a throwaway container:

@@ -438,22 +438,24 @@ void VirtualDesktopTest::previous()
 
 void VirtualDesktopTest::left_data()
 {
+    // CrossBar: left and right land on the target column's remembered row, not the
+    // same row. Every column starts out remembering the top row.
     addDirectionColumns();
     QTest::newRow("one desktop, wrap") << (uint)1 << (uint)1 << true << (uint)1;
     QTest::newRow("one desktop, no wrap") << (uint)1 << (uint)1 << false << (uint)1;
     QTest::newRow("desktops, wrap, 1st row") << (uint)4 << (uint)2 << true << (uint)1;
     QTest::newRow("desktops, no wrap, 1st row") << (uint)4 << (uint)2 << false << (uint)1;
-    QTest::newRow("desktops, wrap, 2nd row") << (uint)4 << (uint)4 << true << (uint)3;
-    QTest::newRow("desktops, no wrap, 2nd row") << (uint)4 << (uint)4 << false << (uint)3;
+    QTest::newRow("desktops, wrap, 2nd row") << (uint)4 << (uint)4 << true << (uint)1;
+    QTest::newRow("desktops, no wrap, 2nd row") << (uint)4 << (uint)4 << false << (uint)1;
 
     QTest::newRow("desktops at start, wrap, 1st row") << (uint)4 << (uint)1 << true << (uint)2;
     QTest::newRow("desktops at start, no wrap, 1st row") << (uint)4 << (uint)1 << false << (uint)1;
-    QTest::newRow("desktops at start, wrap, 2nd row") << (uint)4 << (uint)3 << true << (uint)4;
+    QTest::newRow("desktops at start, wrap, 2nd row") << (uint)4 << (uint)3 << true << (uint)2;
     QTest::newRow("desktops at start, no wrap, 2nd row") << (uint)4 << (uint)3 << false << (uint)3;
 
-    QTest::newRow("non symmetric, start") << (uint)5 << (uint)5 << false << (uint)4;
+    QTest::newRow("non symmetric, start") << (uint)5 << (uint)5 << false << (uint)1;
     QTest::newRow("non symmetric, end, no wrap") << (uint)5 << (uint)4 << false << (uint)4;
-    QTest::newRow("non symmetric, end, wrap") << (uint)5 << (uint)4 << true << (uint)5;
+    QTest::newRow("non symmetric, end, wrap") << (uint)5 << (uint)4 << true << (uint)3;
 }
 
 void VirtualDesktopTest::left()
@@ -463,22 +465,23 @@ void VirtualDesktopTest::left()
 
 void VirtualDesktopTest::right_data()
 {
+    // CrossBar: see left_data()
     addDirectionColumns();
     QTest::newRow("one desktop, wrap") << (uint)1 << (uint)1 << true << (uint)1;
     QTest::newRow("one desktop, no wrap") << (uint)1 << (uint)1 << false << (uint)1;
     QTest::newRow("desktops, wrap, 1st row") << (uint)4 << (uint)1 << true << (uint)2;
     QTest::newRow("desktops, no wrap, 1st row") << (uint)4 << (uint)1 << false << (uint)2;
-    QTest::newRow("desktops, wrap, 2nd row") << (uint)4 << (uint)3 << true << (uint)4;
-    QTest::newRow("desktops, no wrap, 2nd row") << (uint)4 << (uint)3 << false << (uint)4;
+    QTest::newRow("desktops, wrap, 2nd row") << (uint)4 << (uint)3 << true << (uint)2;
+    QTest::newRow("desktops, no wrap, 2nd row") << (uint)4 << (uint)3 << false << (uint)2;
 
     QTest::newRow("desktops at start, wrap, 1st row") << (uint)4 << (uint)2 << true << (uint)1;
     QTest::newRow("desktops at start, no wrap, 1st row") << (uint)4 << (uint)2 << false << (uint)2;
-    QTest::newRow("desktops at start, wrap, 2nd row") << (uint)4 << (uint)4 << true << (uint)3;
+    QTest::newRow("desktops at start, wrap, 2nd row") << (uint)4 << (uint)4 << true << (uint)1;
     QTest::newRow("desktops at start, no wrap, 2nd row") << (uint)4 << (uint)4 << false << (uint)4;
 
-    QTest::newRow("non symmetric, start") << (uint)5 << (uint)4 << false << (uint)5;
-    QTest::newRow("non symmetric, end, no wrap") << (uint)5 << (uint)5 << false << (uint)5;
-    QTest::newRow("non symmetric, end, wrap") << (uint)5 << (uint)5 << true << (uint)4;
+    QTest::newRow("non symmetric, start") << (uint)5 << (uint)4 << false << (uint)2;
+    QTest::newRow("non symmetric, end, no wrap") << (uint)5 << (uint)5 << false << (uint)3;
+    QTest::newRow("non symmetric, end, wrap") << (uint)5 << (uint)5 << true << (uint)3;
 }
 
 void VirtualDesktopTest::right()
