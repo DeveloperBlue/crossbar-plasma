@@ -106,12 +106,13 @@ jobs:
           OUT_DIR: ${{ github.workspace }}/dist
         run: |
           chmod +x packaging/scripts/*.sh
+          test -f plasmoids/com.michaelrooplall.crossbar.pager/metadata.json
           packaging/scripts/build-deb.sh
 
-      - name: Upload .deb for the package test
+      - name: Upload .deb
         uses: actions/upload-artifact@v4
         with:
-          # Not crossbar-plasma-*: release-ubuntu.yml downloads that pattern.
+          # release-ubuntu.yml publishes these files once the package test passes.
           name: ci-deb-${{ inputs.cache-key || 'ubuntu2610' }}
           path: dist/*.deb
           if-no-files-found: error

@@ -9,7 +9,7 @@ on:
   push:
     tags:
       - 'cb-*'
-  # Manual runs build and upload the .deb artifacts; only tags publish a Release.
+  # Manual runs leave the tested .deb files as ci-deb-* artifacts; only tags publish a Release.
   workflow_dispatch:
     inputs:
       lts-ref:
@@ -19,12 +19,6 @@ on:
 
 permissions:
   contents: write
-
-env:
-  CCACHE_DIR: ${{ github.workspace }}/.ccache
-  PREFIX: /opt/crossbar
-  BUILD_DIR: ${{ github.workspace }}/build-ic
-  OUT_DIR: ${{ github.workspace }}/dist
 
 jobs:
   ci:
@@ -47,83 +41,17 @@ jobs:
       label: ${{ matrix.label }}
       cache-key: ${{ matrix.cache-key }}
 
-  package:
-    name: Package .deb (${{ matrix.label }})
-    needs: ci
-    runs-on: ubuntu-latest
-    timeout-minutes: 180
-    strategy:
-      matrix:
-        include:
-          - label: Ubuntu 26.10 / Plasma 6.7
-            image: ubuntu:26.10
-            cache-key: ubuntu2610
-            ref: ${{ github.ref }}
-          - label: Ubuntu 26.04 LTS / Plasma 6.6
-            image: ubuntu:26.04
-            cache-key: ubuntu2604
-            ref: ${{ github.ref_type == 'tag' && format('refs/tags/plasma6.6/{0}', github.ref_name) || inputs.lts-ref }}
-    container:
-      image: ${{ matrix.image }}
-    steps:
-      - name: Install git
-        run: |
-          export DEBIAN_FRONTEND=noninteractive
-          apt-get update -y
-          apt-get install -y --no-install-recommends git ca-certificates curl
-
-      - name: Checkout KWin fork
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ matrix.ref }}
-          fetch-depth: 1
-
-      - name: git safe.directory
-        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-
-      - name: Install build dependencies
-        run: |
-          chmod +x packaging/scripts/*.sh
-          packaging/scripts/install-build-deps-ubuntu.sh
-
-      - name: ccache
-        uses: actions/cache@v4
-        with:
-          path: ${{ env.CCACHE_DIR }}
-          key: ccache-${{ matrix.cache-key }}-release-${{ github.sha }}
-          restore-keys: |
-            ccache-${{ matrix.cache-key }}-
-
-      - name: Build
-        env:
-          CMAKE_EXTRA_ARGS: -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache
-        run: packaging/scripts/build.sh
-
-      - name: Build .deb
-        env:
-          GITHUB_REPOSITORY: ${{ github.repository }}
-        run: |
-          test -f plasmoids/com.michaelrooplall.crossbar.pager/metadata.json
-          packaging/scripts/build-deb.sh
-          ls -lah dist/
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: crossbar-plasma-${{ matrix.cache-key }}
-          path: dist/*.deb
-          if-no-files-found: error
-
   release:
     name: Publish GitHub Release
-    needs: package
+    needs: ci
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     steps:
+      # The exact files the package-test jobs installed and tested.
       - name: Download packages
         uses: actions/download-artifact@v4
         with:
-          pattern: crossbar-plasma-*
+          pattern: ci-deb-*
           path: dist
           merge-multiple: true
 

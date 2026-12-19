@@ -52,7 +52,7 @@ container. This plan turns them into one script and one CI job.
 
 - `ci.yml`, job `build`: after `build.sh` and before the autotest step
   (which reconfigures with `BUILD_TESTING=ON`), run `build-deb.sh` and upload
-  `dist/*.deb` as artifact `crossbar-plasma-<cache-key>-ci`. This costs about
+  `dist/*.deb` as artifact `ci-deb-<cache-key>`. This costs about
   a minute (install, trim, `dpkg-deb`).
 - `ci.yml`, new job `package-test`: `needs: build`, runs in a **fresh**
   container of the same image (`inputs.image`, default per branch). It
@@ -60,8 +60,9 @@ container. This plan turns them into one script and one CI job.
   fresh container matters: the build container has every `-dev` package and
   would hide missing runtime dependencies.
 - Both branches use the same `ci.yml`, so `crossbar` tests on 26.10 and
-  `crossbar-6.6` on 26.04. The release workflow calls `ci.yml` per row, so
-  releases get the package test with no further change.
+  `crossbar-6.6` on 26.04. The release workflow calls `ci.yml` per row and
+  publishes the `ci-deb-*` files, so a release ships exactly the `.deb` the
+  package test installed; it does not build again.
 
 ### The script: `packaging/scripts/test-package.sh DEB [OUT_DIR]`
 
