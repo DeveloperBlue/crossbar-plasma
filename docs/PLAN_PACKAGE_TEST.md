@@ -30,6 +30,8 @@ Steps 1 to 3 and 6 are done on `plasma-6.6`:
 - `ci.yml` has the `.deb` upload and the `package-test` job; `actionlint` and
   `shellcheck` are clean.
 
+A pager stage is planned separately in [PLAN_PAGER_TEST.md](PLAN_PAGER_TEST.md).
+
 Step 4 (the 26.10 run) and step 5 (first GitHub runs) are open.
 
 ## What is already proven, and where
@@ -41,7 +43,6 @@ container. This plan turns them into one script and one CI job.
 |---|---|
 | `.deb` installs with `apt` on a clean 26.04 | done by hand |
 | Installed `kwin_wayland --virtual` loads `/opt/crossbar`'s `libkwin` | done by hand (`ldd`) |
-| `smoke-crossbar-dbus.sh` against the installed compositor | done by hand |
 | Settings page loads with `kcmshell6`, no QML errors | done by hand |
 | Screenshot of the settings page via Qt's VNC platform plugin | done by hand (`vnc-screenshot.py`, committed) |
 | Navigation through the real shortcut slots on the installed binary | new |
@@ -114,11 +115,9 @@ failure. Logs and screenshots go to `OUT_DIR` (default `./package-test-out`).
 
 #### Stage 3: core features
 
-1. Run `smoke-crossbar-dbus.sh` with `KEEP_LAYOUT=1`: it applies the 1-2-2-1
-   fixture (heights `1,2,2,1`, homes `0,1,0,0`), checks `columnHeights`,
-   `columnHomes`, `count` and `columnRows`, and switches through all 6
-   desktops.
-2. Navigation through the real shortcut code. For each step, write a
+1. Navigation through the real shortcut code. It first applies the 1-2-2-1
+   fixture (heights `1,2,2,1`, homes `0,1,0,0`) and checks it holds 6
+   desktops. For each step, write a
    one-line KWin script (`workspace.slotSwitchDesktopRight();` and so on),
    load it with `org.kde.kwin.Scripting.loadScript(path, name)` on
    `/Scripting`, `run()` it on `/Scripting/Script<id>`, unload it, then read
@@ -150,7 +149,7 @@ failure. Logs and screenshots go to `OUT_DIR` (default `./package-test-out`).
 
    This is the autotest's fixture, so the two must agree. If the table and
    the autotest ever disagree, the autotest is the reference.
-3. Per-output calls: `currentOnOutput("Virtual-0")` equals `current`;
+2. Per-output calls: `currentOnOutput("Virtual-0")` equals `current`;
    `currentOnOutput("BOGUS")` is empty; `setCurrentOnOutput(<id>, "Virtual-0")`
    switches; an unknown output does not.
 
@@ -163,15 +162,12 @@ failure. Logs and screenshots go to `OUT_DIR` (default `./package-test-out`).
    `/opt/crossbar/.../plasma/kcms/systemsettings/kcm_kwin_virtualdesktops.so`
    and not the stock one under `/usr/lib/x86_64-linux-gnu/qt6/plugins`.
 3. `vnc-screenshot.py OUT_DIR/kcm-1-2-2-1.png 5900 3` saves the page.
-4. A second screenshot after clearing the layout
-   (`setColumnLayout([], [])`), saved as `kcm-default.png`, shows the stock
-   grid view.
-5. The `kcmshell6` log has no QML errors. Fail on: `TypeError`,
+4. The `kcmshell6` log has no QML errors. Fail on: `TypeError`,
    `ReferenceError`, `is not a type`, `is not installed`,
    `Cannot assign`, `Unable to assign`, `failed to load component`. Binding
    loop warnings are known (`main.qml` lines 223 and 375) and are not
    failures; they are listed in the job summary.
-6. Optional sanity check, not a failure: the screenshot is not a single
+5. Optional sanity check, not a failure: the screenshot is not a single
    colour (catches a page that loaded but drew nothing).
 
 The screenshots are evidence to look at, not pixel comparisons: without

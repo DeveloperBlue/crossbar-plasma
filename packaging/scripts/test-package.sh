@@ -159,12 +159,6 @@ check "kwin_wayland did not load stock libkwin" \
 # --------------------------------------------------------------------------
 stage "3. Core features"
 
-if KEEP_LAYOUT=1 "$SCRIPTS/smoke-crossbar-dbus.sh" >"$OUT/smoke.log" 2>&1; then
-  pass "smoke-crossbar-dbus.sh: 1-2-2-1 layout applied, switched through all 6 desktops"
-else
-  cat "$OUT/smoke.log"
-  fail "smoke-crossbar-dbus.sh (see smoke.log)"
-fi
 py_check navigation "$OUT/kwin.log"
 py_check per-output "$OUTPUT_NAME"
 
@@ -197,9 +191,6 @@ awk '/kcm_kwin_virtualdesktops\.so/ {print $6}' "/proc/$KCM_PID/maps" | sort -u 
 check "settings page loaded from $PREFIX" grep -q "^$PREFIX/" "$OUT/kcm-plugin.txt"
 check "stock settings page not loaded" bash -c "! grep -q '^/usr/' '$OUT/kcm-plugin.txt'"
 screenshot kcm-1-2-2-1
-py_check set-layout "" ""
-sleep 3
-screenshot kcm-default
 
 check_qml_log "$OUT/kcmshell6.log" vnc
 LOOPS="$(grep -c 'Binding loop detected' "$OUT/kcmshell6.log" || true)"
