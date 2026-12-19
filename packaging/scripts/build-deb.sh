@@ -17,6 +17,15 @@ STAGE="${STAGE:-$ROOT/build-ic-stage}"
 OUT_DIR="${OUT_DIR:-$ROOT/dist}"
 REPO="${GITHUB_REPOSITORY:-DeveloperBlue/crossbar-plasma}"
 
+# Debian/Ubuntu kwin packages carry epoch 4; without it any version satisfies ">=".
+# A KWin build only runs on its own Plasma series, so also cap below the next minor.
+KWIN_EPOCH="${KWIN_EPOCH:-4}"
+IFS=. read -r KWIN_MAJOR KWIN_MINOR _ <<<"$KWIN_VERSION"
+KWIN_NEXT_SERIES="${KWIN_MAJOR}.$((KWIN_MINOR + 1))"
+kwin_dep() {
+  echo "$1 (>= ${KWIN_EPOCH}:${KWIN_VERSION}), $1 (<< ${KWIN_EPOCH}:${KWIN_NEXT_SERIES}~)"
+}
+
 DEB_PKG_VERSION="${CB_VERSION}+kwin${KWIN_VERSION}-1"
 DEB_NAME="${PKG_NAME}_${DEB_PKG_VERSION}_${DISTRO_ID}${DISTRO_VERSION}_${ARCH}.deb"
 
@@ -97,7 +106,7 @@ Priority: optional
 Architecture: ${ARCH}
 Installed-Size: ${INSTALLED_SIZE}
 Maintainer: CrossBar packagers <noreply@localhost>
-Depends: kwin-wayland (>= ${KWIN_VERSION}), kwin-common (>= ${KWIN_VERSION}), kwin-data (>= ${KWIN_VERSION}), plasma-workspace
+Depends: $(kwin_dep kwin-wayland), $(kwin_dep kwin-common), $(kwin_dep kwin-data), plasma-workspace
 Recommends: qml6-module-qtquick, qml6-module-qtquick-layouts
 Provides: crossbar-compositor
 Replaces: crossbar-kwin
