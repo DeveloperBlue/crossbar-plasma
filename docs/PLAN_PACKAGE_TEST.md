@@ -223,7 +223,7 @@ under a minute. So about 5 minutes per row, added after the build.
    `/opt`, delete a line from the session override.
 3. Add the `build-deb.sh` upload and the `package-test` job to `ci.yml` on
    both branches (same file, different defaults). Lint with `actionlint`.
-4. Bring the script to `crossbar` (`crossbar-release-matrix`) and run it
+4. Bring the script to `crossbar` and run it
    against a 26.10 `.deb` in `ubuntu:26.10`.
 5. First GitHub runs: open a pull request against each branch. Check the
    timings, the artifacts, and that the screenshot looks right.

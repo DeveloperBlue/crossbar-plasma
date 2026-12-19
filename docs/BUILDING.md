@@ -108,7 +108,28 @@ leave the tested `.deb` files as `ci-deb-*` artifacts without publishing; instal
 those to try exactly what a release would ship. A manual run builds the 6.6 row from
 the `lts-ref` input (default: branch `crossbar-6.6`).
 
-### Keeping the two branches in sync
+### Branches
+
+| Branch | KWin | Ubuntu | Role |
+|---|---|---|---|
+| `crossbar` | newest supported (6.7) | 26.10 | Development: new work lands here first |
+| `crossbar-6.6` | 6.6 | 26.04 LTS | Maintenance: gets finished changes from `crossbar` |
+
+Each branch is one pinned KWin release with the CrossBar commits on top. They
+never merge into each other, because that would bring in the other KWin
+version. Short-lived feature branches go into `crossbar` through a pull request.
+
+When a new Plasma version comes out (for example 6.8):
+
+1. If the current one stays supported, keep it as a branch:
+   `git branch crossbar-6.7 crossbar`.
+2. Rebase `crossbar` onto the new KWin release tag.
+3. Add a row to the matrix in `release-ubuntu.yml`, and set each branch's
+   `ci.yml` defaults to its Ubuntu release.
+
+Remove a branch from the matrix when its Ubuntu release reaches end of support.
+
+### Keeping the branches in sync
 
 Develop on `crossbar`, then cherry-pick each change onto `crossbar-6.6`. Files
 outside `src/` and `autotests/` (packaging, pager, docs, CI) normally apply
