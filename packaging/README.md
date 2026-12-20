@@ -8,8 +8,9 @@ stays on the system.
 | `scripts/install-build-deps-ubuntu.sh` | apt deps (26.10 on `crossbar`, 26.04 LTS on `plasma-6.6`) |
 | `scripts/build.sh` | cmake + ninja → `build-ic/` |
 | `scripts/build-deb.sh` | install + `dpkg-deb` → `dist/*.deb` |
-| `scripts/smoke-crossbar-dbus.sh` | Layer B: live D-Bus fixture smoke |
-| `scripts/verify-crossbar-visual.sh` | Layer C: visual gate checklist |
+| `scripts/smoke-crossbar-dbus.sh` | live D-Bus fixture smoke, for a running session |
+| `scripts/verify-crossbar-visual.sh` | visual checklist for a running session |
+| `scripts/test-package.sh` | the package test CI runs (see `docs/TESTING.md`) |
 | `../plasmoids/com.michaelrooplall.crossbar.pager/` | Bundled CrossBar Pager (in `.deb`) |
 | `bin/crossbar-session` | login session: runtime-dir drop-in, then Plasma (nothing persistent) |
 | `etc/crossbar-session.sh` | `/etc/xdg/plasma-workspace/env/`; applies env only when `CROSSBAR_SESSION=1` |
@@ -18,7 +19,7 @@ stays on the system.
 | `sessions/plasma-crossbar.desktop` | SDDM session entry |
 | `arch/PKGBUILD` | Arch starter |
 
-Feature verification (1-2-2-1 fixture): [`../docs/VERIFICATION_PLAN.md`](../docs/VERIFICATION_PLAN.md).
+Tests and the 1-2-2-1 fixture: [`../docs/TESTING.md`](../docs/TESTING.md).
 
 Version string for packages: `VERSION` file (e.g. `0.1.0`), combined with
 KWin `PROJECT_VERSION` from CMakeLists.txt.

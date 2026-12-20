@@ -3,7 +3,7 @@
 # result: install, compositor, navigation and D-Bus, settings page (with
 # screenshots), the settings page driven through its accessibility tree, the
 # CrossBar Pager on a plasmashell panel, and the session launcher. See
-# docs/PLAN_PACKAGE_TEST.md and docs/PLAN_PAGER_TEST.md.
+# docs/TESTING.md.
 #
 # Usage (as root, in a throwaway container):
 #   docker run --rm -v "$PWD":/src ubuntu:26.04 \
