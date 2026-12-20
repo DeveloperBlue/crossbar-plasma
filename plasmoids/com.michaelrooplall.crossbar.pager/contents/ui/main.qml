@@ -686,14 +686,36 @@ PlasmoidItem {
                                 }
 
                                 // Plasma's own tooltip: it opens beside the panel, not over the
-                                // cell, so it never covers the click target. Sits under the
-                                // MouseArea; the MouseArea doesn't take hover, so this does.
+                                // cell, so it never covers the click target. It is shown from
+                                // the HoverHandler below, not from its own hover: an item that
+                                // accepts hover events hides the pointer from the column's
+                                // HoverHandler, which picks the right-click menu's desktop.
                                 PlasmaCore.ToolTipArea {
+                                    id: cellTip
                                     anchors.fill: parent
-                                    z: 9
+                                    enabled: false
                                     active: Plasmoid.configuration.showDesktopTooltips && !!page.desk
                                     location: Plasmoid.location
                                     mainText: root.desktopTooltip(page.desk)
+                                }
+
+                                HoverHandler {
+                                    id: cellHover
+                                    enabled: cellTip.active
+                                    onHoveredChanged: {
+                                        if (hovered) {
+                                            cellTipTimer.restart();
+                                        } else {
+                                            cellTipTimer.stop();
+                                            cellTip.hideToolTip();
+                                        }
+                                    }
+                                }
+
+                                Timer {
+                                    id: cellTipTimer
+                                    interval: 400
+                                    onTriggered: cellTip.showToolTip()
                                 }
 
                                 MouseArea {
