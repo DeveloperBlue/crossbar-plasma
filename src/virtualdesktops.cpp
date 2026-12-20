@@ -493,6 +493,25 @@ VirtualDesktop *VirtualDesktopManager::createVirtualDesktop(uint position, const
 
     connect(vd, &VirtualDesktop::nameChanged, this, &VirtualDesktopManager::save);
 
+    // Keep a column layout: the new desktop goes above the one now at position, in
+    // that desktop's column, or into a new column when appended. addToColumn()
+    // adjusts the layout before calling this, so the layout is not valid here then.
+    const bool columnLayout = isColumnLayoutValid();
+    QList<VirtualDesktop *> remembered;
+    if (columnLayout) {
+        remembered = rememberedDesktops();
+        const int column = columnOfIndex(position);
+        if (column < 0) {
+            m_columnHeights.append(1);
+            m_columnHomes.append(0);
+        } else {
+            m_columnHeights[column] += 1;
+            if (position - uint(columnStart(column)) <= m_columnHomes.at(column)) {
+                m_columnHomes[column] += 1;
+            }
+        }
+    }
+
     m_desktops.insert(position, vd);
 
     // update the id of displaced desktops
@@ -503,6 +522,11 @@ VirtualDesktop *VirtualDesktopManager::createVirtualDesktop(uint position, const
     save();
 
     updateLayout();
+    if (columnLayout) {
+        restoreRememberedDesktops(remembered);
+        Q_EMIT columnLayoutChanged();
+        save();
+    }
     Q_EMIT desktopAdded(vd);
     Q_EMIT countChanged(m_desktops.count() - 1, m_desktops.count());
     return vd;
@@ -571,10 +595,17 @@ void VirtualDesktopManager::removeVirtualDesktop(VirtualDesktop *desktop)
     }
     save();
 
+    m_replacementForRemovedDesktop = newDesktop;
     Q_EMIT desktopRemoved(desktop);
+    m_replacementForRemovedDesktop = nullptr;
     Q_EMIT countChanged(m_desktops.count() + 1, m_desktops.count());
 
     desktop->deleteLater();
+}
+
+VirtualDesktop *VirtualDesktopManager::replacementForRemovedDesktop() const
+{
+    return m_replacementForRemovedDesktop;
 }
 
 void VirtualDesktopManager::moveVirtualDesktop(VirtualDesktop *desktop, int position)
@@ -666,6 +697,30 @@ void VirtualDesktopManager::setCount(uint count)
     }
     QList<VirtualDesktop *> newDesktops;
     const uint oldCount = m_desktops.count();
+
+    // Keep a column layout: desktops are added and removed at the end of the list, so
+    // new ones get a column each and removed ones come off the last columns.
+    const bool columnLayout = !s_loadingDesktopSettings && isColumnLayoutValid();
+    QList<VirtualDesktop *> remembered;
+    if (columnLayout) {
+        remembered = rememberedDesktops();
+        for (uint total = oldCount; total < count; ++total) {
+            m_columnHeights.append(1);
+            m_columnHomes.append(0);
+        }
+        for (uint total = oldCount; total > count;) {
+            const uint drop = std::min(m_columnHeights.constLast(), total - count);
+            total -= drop;
+            m_columnHeights.last() -= drop;
+            if (m_columnHeights.constLast() == 0) {
+                m_columnHeights.removeLast();
+                m_columnHomes.removeLast();
+            } else {
+                m_columnHomes.last() = std::min(m_columnHomes.constLast(), m_columnHeights.constLast() - 1);
+            }
+        }
+    }
+
     // this explicit check makes it more readable
     if ((uint)m_desktops.count() > count) {
         const auto desktopsToRemove = m_desktops.mid(count);
@@ -698,6 +753,10 @@ void VirtualDesktopManager::setCount(uint count)
     }
 
     updateLayout();
+    if (columnLayout) {
+        restoreRememberedDesktops(remembered);
+        Q_EMIT columnLayoutChanged();
+    }
 
     if (!s_loadingDesktopSettings) {
         save();
@@ -820,12 +879,9 @@ void VirtualDesktopManager::setColumnLayout(const QList<uint> &heights, const QL
         updateLayout();
     }
 
-    // New layout: land every column on its home spine cell
+    // New layout: land every column on its home spine cell, except the current desktop's
     ensureColumnRowsSize();
-    for (int i = 0; i < m_columnRows.size(); ++i) {
-        m_columnRows[i] = columnHomeGridRow(i);
-    }
-    Q_EMIT columnRowsChanged();
+    restoreRememberedDesktops({});
 
     if (!s_loadingDesktopSettings) {
         save();

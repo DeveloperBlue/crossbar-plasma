@@ -139,6 +139,11 @@ private Q_SLOTS:
     void addDesktopBelow();
     void addPacksPlainGridFirst();
     void addAtMaximumDoesNothing();
+    void createDesktopKeepsColumnLayout();
+    void createDesktopAtEndAddsColumn();
+    void setCountKeepsColumnLayout();
+    void setColumnLayoutKeepsCurrentRow();
+    void removedDesktopWindowsStayInColumn();
     void removeFromTwoDesktopColumn();
     void removeHomeDesktop();
     void removeOneDesktopColumnKeepsRememberedDesktops();
@@ -511,6 +516,96 @@ void CrossbarColumnLayoutTest::addAtMaximumDoesNothing()
     QCOMPARE(vds->count(), vds->maximum());
     QCOMPARE(vds->columnHeights(), heights);
     QCOMPARE(vds->columnHomes(), homes);
+}
+
+void CrossbarColumnLayoutTest::createDesktopKeepsColumnLayout()
+{
+    auto *vds = VirtualDesktopManager::self();
+    vds->setColumnLayout(kHeights, kHomes);
+    VirtualDesktop *B = desktopAtIndex(1);
+    VirtualDesktop *D = desktopAtIndex(3);
+    VirtualDesktop *E = desktopAtIndex(4);
+    vds->setColumnRow(1, 0);
+    QVERIFY(vds->setCurrent(E));
+
+    // Position 3 holds D, the top and home of column 2: the new desktop goes above it
+    // in column 2, and D stays the column's home
+    VirtualDesktop *G = vds->createVirtualDesktop(3, QStringLiteral("G"));
+    QVERIFY(G);
+    QCOMPARE(vds->desktops().at(3), G);
+    QCOMPARE(vds->desktops().at(4), D);
+    QCOMPARE(vds->columnHeights(), (QList<uint>{1, 2, 3, 1}));
+    QCOMPARE(vds->columnHomes(), (QList<uint>{0, 1, 1, 0}));
+    QCOMPARE(vds->grid().at(QPoint(2, 0)), G);
+    QCOMPARE(vds->grid().at(QPoint(2, 1)), D);
+    // Column 1 still remembers B, column 2 still shows E
+    QCOMPARE(vds->columnRows(), (QList<uint>{1, 0, 2, 1}));
+    QCOMPARE(vds->currentDesktop(), E);
+    QCOMPARE(vds->grid().at(QPoint(1, 0)), B);
+}
+
+void CrossbarColumnLayoutTest::createDesktopAtEndAddsColumn()
+{
+    auto *vds = VirtualDesktopManager::self();
+    vds->setColumnLayout(kHeights, kHomes);
+
+    VirtualDesktop *G = vds->createVirtualDesktop(vds->count(), QStringLiteral("G"));
+    QVERIFY(G);
+    QCOMPARE(vds->desktops().constLast(), G);
+    QCOMPARE(vds->columnHeights(), (QList<uint>{1, 2, 2, 1, 1}));
+    QCOMPARE(vds->columnHomes(), (QList<uint>{0, 1, 0, 0, 0}));
+    QCOMPARE(vds->grid().at(QPoint(4, 1)), G);
+}
+
+void CrossbarColumnLayoutTest::setCountKeepsColumnLayout()
+{
+    auto *vds = VirtualDesktopManager::self();
+    vds->setColumnLayout(kHeights, kHomes);
+    VirtualDesktop *B = desktopAtIndex(1);
+    QVERIFY(vds->setCurrent(B));
+
+    // Task Manager's "New Desktop" and _NET_NUMBER_OF_DESKTOPS add at the end: a column each
+    vds->setCount(8);
+    QCOMPARE(vds->columnHeights(), (QList<uint>{1, 2, 2, 1, 1, 1}));
+    QCOMPARE(vds->columnHomes(), (QList<uint>{0, 1, 0, 0, 0, 0}));
+    QCOMPARE(vds->columnRows(), (QList<uint>{1, 0, 1, 1, 1, 1}));
+    QCOMPARE(vds->currentDesktop(), B);
+
+    // Removing from the end takes the last columns, then shortens the one before
+    vds->setCount(4);
+    QCOMPARE(vds->columnHeights(), (QList<uint>{1, 2, 1}));
+    QCOMPARE(vds->columnHomes(), (QList<uint>{0, 1, 0}));
+    QCOMPARE(vds->columnRows(), (QList<uint>{1, 0, 1}));
+    QCOMPARE(vds->currentDesktop(), B);
+}
+
+void CrossbarColumnLayoutTest::setColumnLayoutKeepsCurrentRow()
+{
+    auto *vds = VirtualDesktopManager::self();
+    vds->setColumnLayout(kHeights, kHomes);
+    VirtualDesktop *E = desktopAtIndex(4);
+    vds->setColumnRow(1, 0);
+    QVERIFY(vds->setCurrent(E));
+
+    // Columns go home, except the current desktop's column, which stays on it
+    vds->setColumnLayout(kHeights, kHomes);
+    QCOMPARE(vds->columnRows(), (QList<uint>{1, 1, 2, 1}));
+    QCOMPARE(vds->currentDesktop(), E);
+}
+
+void CrossbarColumnLayoutTest::removedDesktopWindowsStayInColumn()
+{
+    auto *vds = VirtualDesktopManager::self();
+    vds->setColumnLayout(kHeights, kHomes);
+    VirtualDesktop *D = desktopAtIndex(3);
+    VirtualDesktop *E = desktopAtIndex(4);
+    ClientWindow client = placeColoredWindow(E, kDesktopColors.at(4));
+    QVERIFY(client.window);
+
+    // E is the bottom of column 2: its windows go up to D with the screen, not to F
+    vds->removeVirtualDesktop(E);
+    QCOMPARE(vds->currentDesktop(), D);
+    QCOMPARE(client.window->desktops(), (QList<VirtualDesktop *>{D}));
 }
 
 void CrossbarColumnLayoutTest::removeFromTwoDesktopColumn()

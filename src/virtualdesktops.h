@@ -382,6 +382,8 @@ public:
     /**
      * Create a new virtual desktop at the requested position.
      * The difference with setCount is that setCount always adds new desktops at the end of the chain. The Id is automatically generated.
+     * With a column layout the desktop goes above the one at @p position, in its column,
+     * or into a new column at the right end when @p position is count().
      * @param position The position of the desktop. It should be in range [0, count].
      * @param name The name for the new desktop, if empty the default name will be used.
      * @returns the new VirtualDesktop, nullptr if we reached the maximum number of desktops
@@ -399,6 +401,13 @@ public:
      */
     void removeVirtualDesktop(const QString &id);
     void removeVirtualDesktop(VirtualDesktop *desktop);
+
+    /**
+     * While desktopRemoved() is emitted from removeVirtualDesktop(), the desktop that
+     * replaced the removed one on the outputs showing it; windows move there too.
+     * @c null otherwise.
+     */
+    VirtualDesktop *replacementForRemovedDesktop() const;
 
     /**
      * Moves the specified @a desktop to the given @a position.
@@ -672,6 +681,7 @@ private:
     QList<uint> m_columnRows; ///< Last active row index per column
     QList<uint> m_columnHeights; ///< Irregular layout: desktops per column
     QList<uint> m_columnHomes; ///< Irregular layout: local home index per column
+    VirtualDesktop *m_replacementForRemovedDesktop = nullptr;
     quint32 m_rows = 2; ///< Plain-grid rows, the stock "Rows" setting; a column layout does not change it
     bool m_navigationWrapsAround;
     bool m_perOutputVirtualDesktops = false;
