@@ -7,6 +7,7 @@
 
 #include "desktopsmodel.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include <KLocalizedString>
@@ -626,28 +627,59 @@ void DesktopsModel::syncWithServer()
         call->deleteLater();
     };
 
-    if (m_desktops.count() > m_serverSideDesktops.count()) {
+    // KWin renumbers the desktops after an added or removed one, and those changes reach
+    // us before desktopCreated/desktopRemoved does; syncing on them would add or remove
+    // the same desktop again. KWin replies after the signal, so no signal by the reply
+    // means KWin refused (for example at its maximum).
+    if (m_desktopCallAwaitingSignal) {
+        return;
+    }
+    auto desktopCallFinished = [this, callFinished](QDBusPendingCallWatcher *call) {
+        if (m_desktopCallAwaitingSignal == call) {
+            m_desktopCallAwaitingSignal = nullptr;
+            if (!call->isError()) {
+                handleCallError();
+            }
+        }
+        callFinished(call);
+    };
+
+    // Create before removing, so KWin never has to drop its last desktop; but once the
+    // counts match, remove first, so KWin never goes over its maximum.
+    const int dummyIndex = firstDummyIndex();
+    if (dummyIndex >= 0 && (m_desktops.count() > m_serverSideDesktops.count() || m_serverSideDesktops.count() == 1)) {
         auto call = QDBusMessage::createMethodCall(
             s_serviceName,
             s_virtDesktopsPath,
             s_virtualDesktopsInterface,
             QStringLiteral("createDesktop"));
 
-        const int newIndex = m_serverSideDesktops.count();
+        // Insert it before the next desktop KWin already has, as on this page.
+        int newIndex = m_serverSideDesktops.count();
+        for (int i = dummyIndex + 1; i < m_desktops.count(); ++i) {
+            const int serverIndex = m_serverSideDesktops.indexOf(m_desktops.at(i));
+            if (serverIndex >= 0) {
+                newIndex = serverIndex;
+                break;
+            }
+        }
 
-        call.setArguments({(uint)newIndex, m_names.value(m_desktops.at(newIndex))});
+        call.setArguments({(uint)newIndex, m_names.value(m_desktops.at(dummyIndex))});
 
         ++m_pendingCalls;
         QDBusPendingCall pending = QDBusConnection::sessionBus().asyncCall(call);
 
         const auto *watcher = new QDBusPendingCallWatcher(pending, this);
-        QObject::connect(watcher, &QDBusPendingCallWatcher::finished, this, callFinished);
+        m_desktopCallAwaitingSignal = watcher;
+        QObject::connect(watcher, &QDBusPendingCallWatcher::finished, this, desktopCallFinished);
 
         return; // The change-handling slot will call syncWithServer() again,
                 // until everything is in sync.
     }
 
-    if (m_desktops.count() < m_serverSideDesktops.count()) {
+    if (std::any_of(m_serverSideDesktops.cbegin(), m_serverSideDesktops.cend(), [this](const QString &id) {
+            return !m_desktops.contains(id);
+        })) {
         QStringListIterator i(m_serverSideDesktops);
 
         i.toBack();
@@ -668,31 +700,14 @@ void DesktopsModel::syncWithServer()
                 QDBusPendingCall pending = QDBusConnection::sessionBus().asyncCall(call);
 
                 const QDBusPendingCallWatcher *watcher = new QDBusPendingCallWatcher(pending, this);
-                QObject::connect(watcher, &QDBusPendingCallWatcher::finished, this, callFinished);
+                m_desktopCallAwaitingSignal = watcher;
+                QObject::connect(watcher, &QDBusPendingCallWatcher::finished, this, desktopCallFinished);
 
                 return; // The change-handling slot will call syncWithServer() again,
                         // until everything is in sync.
             }
         }
     }
-
-    // Replace local dummy ids with server ids at the same positions.
-    // Never remap when local still holds a real server id (that would scramble
-    // names after a local reorder).
-    for (int i = 0; i < m_serverSideDesktops.count(); ++i) {
-        const QString oldId = m_desktops.at(i);
-        const QString &newId = m_serverSideDesktops.at(i);
-        if (oldId == newId) {
-            continue;
-        }
-        if (m_serverSideDesktops.contains(oldId)) {
-            continue;
-        }
-        m_desktops[i] = newId;
-        m_names[newId] = m_names.take(oldId);
-    }
-
-    Q_EMIT dataChanged(index(0, 0), index(rowCount() - 1, 0), QList<int>{Qt::DisplayRole});
 
     // Sync names.
     if (m_names != m_serverSideNames) {
@@ -746,6 +761,16 @@ void DesktopsModel::syncWithServer()
         const QDBusPendingCallWatcher *watcher = new QDBusPendingCallWatcher(pending, this);
         QObject::connect(watcher, &QDBusPendingCallWatcher::finished, this, callFinished);
     }
+}
+
+int DesktopsModel::firstDummyIndex() const
+{
+    for (int i = 0; i < m_desktops.count(); ++i) {
+        if (!m_serverSideDesktops.contains(m_desktops.at(i))) {
+            return i;
+        }
+    }
+    return -1;
 }
 
 bool DesktopsModel::layoutMatchesServer() const
@@ -1036,13 +1061,18 @@ void DesktopsModel::desktopCreated(const QString &id, const KWin::DBusDesktopDat
 
         endInsertRows();
     } else {
-        // Remove dummy data.
-        const QString dummyId = m_desktops.at(data.position);
-        m_desktops[data.position] = id;
-        m_names.remove(dummyId);
-        m_names[id] = data.name;
-        const QModelIndex &idx = index(data.position, 0);
-        Q_EMIT dataChanged(idx, idx, QList<int>{Id});
+        // Replace the dummy it was created for. syncWithServer() creates them in
+        // order, and its position on the server need not be its position here.
+        const int dummyIndex = firstDummyIndex();
+        if (dummyIndex >= 0 && m_desktopCallAwaitingSignal) {
+            m_desktopCallAwaitingSignal = nullptr;
+            const QString dummyId = m_desktops.at(dummyIndex);
+            m_desktops[dummyIndex] = id;
+            m_names.remove(dummyId);
+            m_names[id] = data.name;
+            const QModelIndex &idx = index(dummyIndex, 0);
+            Q_EMIT dataChanged(idx, idx, QList<int>{Id});
+        }
 
         updateModifiedState(/* server */ true);
     }
@@ -1064,6 +1094,7 @@ void DesktopsModel::desktopRemoved(const QString &id)
 
         endRemoveRows();
     } else {
+        m_desktopCallAwaitingSignal = nullptr;
         updateModifiedState(/* server */ true);
     }
 }
@@ -1156,32 +1187,8 @@ void DesktopsModel::desktopColumnLayoutChanged()
 
 void DesktopsModel::updateModifiedState(bool server)
 {
-    // Count is the same but contents are not: replace dummy placeholders
-    // with real server ids. Do not treat a reorder of real ids as dummies.
-    if (m_desktops.count() == m_serverSideDesktops.count()
-        && m_desktops != m_serverSideDesktops) {
-        bool onlyDummies = true;
-        for (int i = 0; i < m_desktops.count(); ++i) {
-            const QString &localId = m_desktops.at(i);
-            if (localId != m_serverSideDesktops.at(i) && m_serverSideDesktops.contains(localId)) {
-                onlyDummies = false;
-                break;
-            }
-        }
-        if (onlyDummies) {
-            for (int i = 0; i < m_serverSideDesktops.count(); ++i) {
-                const QString oldId = m_desktops.at(i);
-                const QString &newId = m_serverSideDesktops.at(i);
-                if (oldId == newId) {
-                    continue;
-                }
-                m_desktops[i] = newId;
-                m_names[newId] = m_names.take(oldId);
-            }
-
-            Q_EMIT dataChanged(index(0, 0), index(rowCount() - 1, 0), QList<int>{Qt::DisplayRole});
-        }
-    }
+    // A desktop removed and a new one added in the same edit stay a removal and an
+    // addition: reusing the removed desktop would keep its windows, in a new column.
 
     // With a column layout KWin derives the row count from the columns, so only the layout is compared.
     if (m_desktops == m_serverSideDesktops

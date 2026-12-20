@@ -13,6 +13,7 @@
 
 class QDBusArgument;
 class QDBusMessage;
+class QDBusPendingCallWatcher;
 class QDBusServiceWatcher;
 
 namespace KWin
@@ -140,6 +141,7 @@ private:
     int desktopIndexAt(int column, int localRow) const;
     void insertDesktopAt(int listIndex);
     void removeDesktopAt(int listIndex);
+    int firstDummyIndex() const;
     void ensureColumnLayoutProjection();
     bool isRectangularProjection() const;
     bool layoutMatchesServer() const;
@@ -163,6 +165,7 @@ private:
     QList<int> m_columnHomes;
     QVariantList m_columnDesktopIds;
     int m_pendingCalls = 0;
+    const QDBusPendingCallWatcher *m_desktopCallAwaitingSignal = nullptr; ///< createDesktop/removeDesktop sent, signal not yet seen
 };
 
 }

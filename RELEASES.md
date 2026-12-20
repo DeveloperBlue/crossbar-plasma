@@ -63,10 +63,12 @@ remove the package. Document end of life when it happens.
 ## Known limits
 
 - Adding a desktop through `createDesktop` or the Wayland protocol (the stock
-  pager, scripts) drops the column layout until the next login or the next add
-  from the CrossBar Pager, because "create at position N" cannot say which
-  column the desktop belongs to. The settings page and the CrossBar Pager are
-  not affected.
+  pager, Overview, scripts) only says "at position N", so CrossBar puts it
+  above the desktop at N, in that column, or in a new column when appended.
+  Use the settings page or the CrossBar Pager to add below a desktop.
+- Overview's grid, its desktop drag-to-reorder, and the desktop-switch OSD
+  do not know about columns (see
+  [docs/RELEASE_CLEANUP.md](docs/RELEASE_CLEANUP.md)).
 - The pager's hover tooltip swallows clicks once it shows (see
   [docs/TESTING.md](docs/TESTING.md)).
 

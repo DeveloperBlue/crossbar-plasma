@@ -1502,6 +1502,9 @@ void Workspace::slotDesktopAdded(VirtualDesktop *desktop)
 
 static VirtualDesktop *pickNewVirtualDesktopForWindow(const Window *window, const VirtualDesktop *removedDesktop)
 {
+    if (VirtualDesktop *replacement = VirtualDesktopManager::self()->replacementForRemovedDesktop()) {
+        return replacement;
+    }
     const uint desktopId = std::min(removedDesktop->x11DesktopNumber(), VirtualDesktopManager::self()->count());
     return VirtualDesktopManager::self()->desktopForX11Id(desktopId);
 }

@@ -4,6 +4,7 @@ against a live CrossBar kwin_wayland, and check both sides agree.
 
     test-package-ui.py reset               (KWin back to one desktop, no column layout)
     test-package-ui.py apply-layout PID    (build 1-2-2-1 with the page's buttons, press Apply)
+    test-package-ui.py add-to-existing PID (then add between existing desktops, press Apply)
     test-package-ui.py follow-external PID (KWin changes under the page; the page follows)
     test-package-ui.py banner PID          (unsaved edit + outside change shows the banner)
     test-package-ui.py matches-kwin PID    (a freshly opened page shows KWin's layout)
@@ -220,6 +221,36 @@ def cmd_apply_layout(app):
     return ok
 
 
+def kwin_desktops():
+    """KWin's desktops as (id, name), in order."""
+    return [(entry[1], entry[2]) for entry in sorted(kwin.prop("desktops"), key=lambda e: e[0])]
+
+
+def cmd_add_to_existing(app):
+    """On KWin's applied 1-2-2-1, add below column 0 and above column 2 in one edit.
+    Both new desktops land between existing ones, so KWin must insert them in place."""
+    before = kwin_desktops()
+    heights, homes = [2, 2, 3, 1], [0, 1, 1, 0]
+    press(buttons(app, "Add below")[0], "Add below (column 0)")
+    press(buttons(app, "Add above")[2], "Add above (column 2)")
+    got = settle(lambda: preview(app), (heights, homes))
+    ok = report(got == (heights, homes), f"page buttons built {fmt(heights, homes)}; got {fmt(*got)}")
+    press(button(app, "Apply"), "Apply")
+
+    got = settle(kwin_layout, (heights, homes))
+    ok &= report(got == (heights, homes), f"after Apply, KWin has {fmt(heights, homes)}; got {fmt(*got)}")
+    after = kwin_desktops()
+    kept = [d for d in after if d[0] in dict(before)]
+    ok &= report(kept == before, "existing desktops keep their order and names")
+    new = [i for i, d in enumerate(after) if d[0] not in dict(before)]
+    ok &= report(new == [1, 4], f"new desktops sit at positions 1 and 4; got {new}")
+    names = [name for _, name in after]
+    ok &= report(len(set(names)) == len(names), f"no duplicate names: {names}")
+    time.sleep(1)  # let late property-change signals reach the page
+    ok &= check_page(app, heights, homes, "after Apply")
+    return ok
+
+
 def cmd_follow_external(app):
     heights, homes = [2, 1, 3], [1, 0, 1]
     kwin.set_layout(heights, homes)
@@ -247,6 +278,7 @@ def cmd_matches_kwin(app):
 def main():
     page_commands = {
         "apply-layout": cmd_apply_layout,
+        "add-to-existing": cmd_add_to_existing,
         "follow-external": cmd_follow_external,
         "banner": cmd_banner,
         "matches-kwin": cmd_matches_kwin,

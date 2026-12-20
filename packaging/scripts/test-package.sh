@@ -230,6 +230,7 @@ start_kcm() {
 ui_check reset
 start_kcm
 ui_check apply-layout "$KCM_PID"
+ui_check add-to-existing "$KCM_PID"
 ui_check follow-external "$KCM_PID"
 ui_check banner "$KCM_PID"
 stop_kcm

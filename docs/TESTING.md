@@ -67,7 +67,9 @@ Wayland client of the test KWin.
 builds 1-2-2-1 from one desktop with the page's own buttons (Add column, Add
 above, Add below) and presses Apply. KWin must then hold 1-2-2-1 with 3 rows,
 and the page must still show it, with Apply disabled and no "changed outside
-this settings application" banner. The page must follow a layout change made
+this settings application" banner. Adding below column 0 and above column 2
+of that applied layout must give 2-2-3-1 in KWin, with the new desktops in
+place and the old ones keeping their order and names. The page must follow a layout change made
 over D-Bus, show the banner when such a change lands on an unsaved edit (Reset
 clears it), and show KWin's layout when opened fresh. This stage exists because
 stage 4 sets layouts over D-Bus and so never used the page's own Apply.

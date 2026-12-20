@@ -32,9 +32,35 @@ branches.
 - [x] Check `docs/` for missing plans: the six plan docs were folded into
   TESTING.md / BACKPORTING.md; nothing still needed is lost.
 - [x] Port this cleanup to `plasma-6.6`.
-- [ ] Push `crossbar` and `plasma-6.6`, run `ci.yml` (workflow_dispatch) on
+- [x] Push `crossbar` and `plasma-6.6`, run `ci.yml` (workflow_dispatch) on
   both, and confirm the package test passes with the new pager.
 - [ ] Reinstall the pager on a live session and check click, scroll, menu.
+- [ ] Settings page: adding above/below an existing column dropped the column
+  layout and duplicated a name. Fixed in the page (create at the right
+  position, with the right name, one create/remove in flight at a time; a
+  removed desktop is no longer reused for an added one) and in KWin
+  (`createDesktop` keeps the layout); covered by the autotest and
+  package-test stage 5.
+- [ ] Same family, fixed in KWin with autotests: `setCount` (Task Manager's
+  "New Desktop", `_NET_NUMBER_OF_DESKTOPS`) dropped the layout; windows on a
+  removed desktop went to the next desktop in the list, not the one the
+  screen moved to in the same column; `setColumnLayout` (every settings-page
+  Apply) moved the current desktop's column off the current desktop.
+
+## Known bugs, not yet fixed
+
+- Overview: dragging a desktop to reorder it keeps the column heights and
+  reflows the desktops through them, so desktops change columns.
+- Overview grid and the desktop-switch OSD draw a plain grid, not the
+  columns.
+- Per-output desktops share one remembered row per column.
+- Settings page with no column layout in KWin (after `rows` is set over
+  D-Bus): its column view goes stale after an outside add/remove, and fills
+  columns first while KWin fills rows first.
+- Settings page lets you add past KWin's maximum of 25; Apply now reports an
+  error instead of hanging.
+- Setting `rows` over D-Bus clears the layout; scripting's `setRows` does not
+  save.
 
 ## Test gaps to consider
 
@@ -45,5 +71,3 @@ branches.
   "Not a CrossBar session" state under stock KWin.
 - `crossbar enable` / `disable` / `status` (only `crossbar help` runs).
 - Two outputs / per-output desktops (CI has one virtual output).
-- Adding a desktop through the Wayland protocol or `createDesktop` dropping
-  the column layout (a known limit; untested either way).
