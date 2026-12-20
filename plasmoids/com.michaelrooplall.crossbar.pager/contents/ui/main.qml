@@ -54,9 +54,12 @@ PlasmoidItem {
         vdInfo.currentDesktop;
         panelScreenName;
         var id;
-        if (panelScreenName.length)
+        // The per-screen lookups only exist on Plasma 6.7 and later; before that
+        // there is one current desktop for every screen.
+        if (panelScreenName.length && typeof vdInfo.currentDesktopByScreenName === "function")
             id = vdInfo.currentDesktopByScreenName(panelScreenName);
-        else if (Plasmoid.containment && Plasmoid.containment.screenGeometry)
+        else if (Plasmoid.containment && Plasmoid.containment.screenGeometry
+                 && typeof vdInfo.currentDesktopByScreenGeometry === "function")
             id = vdInfo.currentDesktopByScreenGeometry(Plasmoid.containment.screenGeometry);
         else
             id = vdInfo.currentDesktop;
