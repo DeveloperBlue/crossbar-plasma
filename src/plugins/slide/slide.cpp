@@ -333,6 +333,11 @@ void SlideEffect::startAnimation(const QPointF &oldPos, VirtualDesktop *old, Vir
     m_movingWindow = movingWindow;
 
     m_startPos = oldPos;
+    // A switch away from a remapped desktop mid-animation: oldPos is in the remapped frame,
+    // so shift it to the old desktop's real coords to keep it from jumping a row.
+    if (old && old == m_remapTarget) {
+        m_startPos += QPointF(effects->desktopGridCoords(old) - m_remapCoords);
+    }
     m_endPos = effects->desktopGridCoords(current);
     m_remapTarget = nullptr;
 
