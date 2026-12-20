@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Layer C: Visual publish gate checklist (human or agent-assisted).
+# Visual checklist (human or agent-assisted).
 # Prints steps for fixture 1-2-2-1. Does not automate Plasma UI.
 set -euo pipefail
 
@@ -43,7 +43,7 @@ Checklist (mark each):
   [ ] 9. Optional screenshots for the release log
   [ ] 10. CrossBar Pager not required for this gate
 
-When all checked, Layer C is green for tagging cb-*.
+When all checked, the visual check is done.
 
 Optional D-Bus assist (leaves layout applied):
   KEEP_LAYOUT=1 packaging/scripts/smoke-crossbar-dbus.sh

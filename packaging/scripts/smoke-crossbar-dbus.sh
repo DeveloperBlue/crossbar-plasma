@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Optional live-session D-Bus smoke (Layer B also runs in CI via autotest).
+# Optional live-session D-Bus smoke (CI covers this through testCrossbarColumnLayout and the package test).
 # Requires running CrossBar/KWin (org.kde.KWin on the session bus).
 #
 # Usage:

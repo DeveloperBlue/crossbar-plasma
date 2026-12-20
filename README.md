@@ -151,8 +151,8 @@ output of `crossbar status`.
 ## Contributing
 
 - [Building from source, tests, and releases](docs/BUILDING.md)
+- [Tests](docs/TESTING.md)
 - [Distribution and release plans](RELEASES.md)
-- [Relationship with upstream KWin](docs/UPSTREAM.md)
 
 ## License
 

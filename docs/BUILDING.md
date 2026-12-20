@@ -72,32 +72,14 @@ The pager can be installed into your profile with
 
 ## Tests
 
-| Layer | What | How |
-|---|---|---|
-| A + B | Column layout, navigation, adding and removing desktops, and the D-Bus API on a 1-2-2-1 fixture | `testCrossbarColumnLayout` (runs in CI) |
-| Stock | KWin's own virtual desktop tests (plain grid, removal, Rows), run against CrossBar; 11 `left()`/`right()` expectations in `testVirtualDesktop` are adjusted to CrossBar's remembered-row landing | `testVirtualDesktop`, `testVirtualDesktops` (run in CI) |
-| Smoke | Same fixture against a live session | `packaging/scripts/smoke-crossbar-dbus.sh` |
-| Package | Installs the `.deb` in a clean container; navigation through the real shortcut slots, the per-output D-Bus calls, the settings page (with screenshots, and driven through its accessibility tree), the CrossBar Pager on a `plasmashell` panel (cells, clicks, right-click menu) and the session launcher | `packaging/scripts/test-package.sh` (runs in CI) |
-| C | Visual checklist | `packaging/scripts/verify-crossbar-visual.sh` |
+| Where | What |
+|---|---|
+| Build job | `testCrossbarColumnLayout` (the feature), plus KWin's own `testVirtualDesktop` and `testVirtualDesktops` run against CrossBar |
+| Package test | Installs the `.deb` in a clean container and tests the installed result: navigation, settings page, pager on a panel, session launcher |
+| By hand | Login screen, real session, two monitors, animation: once per Plasma series |
 
-Locally:
-
-```bash
-cmake -S . -B build-ic -DBUILD_TESTING=ON
-cmake --build build-ic --target testCrossbarColumnLayout testVirtualDesktop testVirtualDesktops
-dbus-run-session -- build-ic/bin/testCrossbarColumnLayout
-dbus-run-session -- build-ic/bin/testVirtualDesktop
-QT_QPA_PLATFORM=offscreen dbus-run-session -- build-ic/bin/testVirtualDesktops
-```
-
-The package test changes system files, so run it in a throwaway container:
-
-```bash
-docker run --rm -v "$PWD":/src ubuntu:26.10 \
-  /src/packaging/scripts/test-package.sh /src/dist/crossbar-plasma_*.deb /src/package-test-out
-```
-
-Details: [VERIFICATION_PLAN.md](VERIFICATION_PLAN.md).
+Both run in CI. What each stage checks, how to run them locally, and what stays
+manual: [TESTING.md](TESTING.md).
 
 ## CI and releases
 
@@ -138,7 +120,26 @@ Develop on `crossbar`, then cherry-pick each change onto `plasma-6.6`. Files
 outside `src/` and `autotests/` (packaging, pager, docs, CI) normally apply
 unchanged. KWin code may need adapting, because 6.6 has a single current
 desktop (no per-output virtual desktops) and a single `SlideEffect` (no
-`SlideEffectScreen`). See [PORT_PLASMA_6_6_LTS.md](PORT_PLASMA_6_6_LTS.md).
+`SlideEffectScreen`). What the 6.6 port needed:
+
+- `virtualdesktops.cpp/.h`: one `m_current` instead of `m_currentDesktops`
+  keyed by output; `VirtualDesktopGrid` is `KWIN_EXPORT`ed (the autotest links
+  to it).
+- `dbusinterface.cpp`: `currentOnOutput` and `setCurrentOnOutput` keep the same
+  D-Bus signature, validate the output name, and read or set the one current
+  desktop.
+- `plugins/slide/slide.cpp`: the Slide changes live in `SlideEffect`, and
+  `effects->currentDesktop(m_screen)` becomes `effects->currentDesktop()`.
+- `autotests/integration/CMakeLists.txt`: 6.6's `integrationTest()` has no
+  `PROPERTIES` argument.
+- The pager asks `VirtualDesktopInfo` for the per-screen current desktop only
+  when that call exists (6.7 and later).
+
+Do not diff against the upstream tag to find your changes: `v6.7.5` is not an
+ancestor of `crossbar`, so that would also revert upstream's own 6.7.5 commits.
+Diff against the point where the branch left upstream (`git merge-base`).
+Ubuntu's `kwin` has epoch 4, so `Depends` pins use `>= 4:<version>` and
+`<< 4:<next minor>~`.
 
 Keep these different per branch: the KWin version in `CMakeLists.txt`, the
 `ubuntu:` image and labels in `ci.yml` defaults, and `PROJECT_DEP_VERSION` on
@@ -159,5 +160,6 @@ git push origin cb-0.1.0
 ```
 
 Distribution plans (PPA, COPR, rebasing onto new KWin releases) are in
-[RELEASES.md](../RELEASES.md). Notes on the relationship with upstream KWin:
-[UPSTREAM.md](UPSTREAM.md).
+[RELEASES.md](../RELEASES.md). CrossBar is a fork of
+[KDE KWin](https://invent.kde.org/plasma/kwin); for contributing to KWin itself
+see [CONTRIBUTING.md](../CONTRIBUTING.md).
