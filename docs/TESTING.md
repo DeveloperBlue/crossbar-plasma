@@ -118,6 +118,24 @@ Once per Plasma series, on a real Kubuntu install:
 | Two monitors; per-monitor desktops on 6.7 | one virtual output in CI |
 | Slide animation, the pager's look (icons, tooltips) | no OpenGL on the virtual backend; not asserted in the tree |
 
+### Local test VM
+
+A Kubuntu 26.04 VM (Plasma 6.6, plain QEMU/KVM) lives outside the repo in
+`~/VMs/crossbar-kubuntu-2604/`. Its `vm` script drives it: `vm start`,
+`vm ssh CMD`, `vm scp`, `vm shot` (screenshot), `vm key`/`vm type` (typing
+into it), `vm snapshot`/`vm restore`; `vm` alone prints the list. Login and
+`sudo` user `crossbar`/`crossbar`, SSH on `127.0.0.1:2222`. Install a
+`plasma-6.6` `.deb` with `vm scp` and `apt install`, then pick **Plasma
+CrossBar (Wayland)** at login.
+
+The VM display has no clipboard sharing and the viewer catches Meta, so the
+session has extra shortcuts: Ctrl+Alt+W (Overview), Ctrl+Alt+G (Grid View),
+Ctrl+Alt+arrows (switch desktop). It renders with `llvmpipe`, and KWin turns
+animations off on software OpenGL, so
+`~/.config/environment.d/90-kwin-animations.conf` sets
+`KWIN_EFFECTS_FORCE_ANIMATIONS=1` to get Slide back (choppy; judge direction,
+not smoothness).
+
 For the navigation walk, build 1-2-2-1 in the settings page (or with
 `dbus-send --session --dest=org.kde.KWin --print-reply /VirtualDesktopManager
 org.kde.KWin.VirtualDesktopManager.setColumnLayout array:uint32:1,2,2,1
