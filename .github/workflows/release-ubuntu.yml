@@ -24,6 +24,8 @@ jobs:
   ci:
     name: CI
     strategy:
+      # Let both rows finish so one failure does not hide the other's result.
+      fail-fast: false
       matrix:
         include:
           - label: Ubuntu 26.10 / Plasma 6.7
