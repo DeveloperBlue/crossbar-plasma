@@ -66,11 +66,13 @@ remove the package. Document end of life when it happens.
   pager, Overview, scripts) only says "at position N", so CrossBar puts it
   above the desktop at N, in that column, or in a new column when appended.
   Use the settings page or the CrossBar Pager to add below a desktop.
+- A desktop's number is its position (what the pager tile, its tooltip, the
+  settings-page badge and `Window to Desktop N` show). Its name is only a
+  label: a new desktop gets the lowest unused `Desktop N`, which can differ
+  from its position after an insert or reorder.
 - Overview's grid, its desktop drag-to-reorder, and the desktop-switch OSD
   do not know about columns (see
   [docs/RELEASE_CLEANUP.md](docs/RELEASE_CLEANUP.md)).
-- The pager's hover tooltip swallows clicks once it shows (see
-  [docs/TESTING.md](docs/TESTING.md)).
 
 ## After the first release
 

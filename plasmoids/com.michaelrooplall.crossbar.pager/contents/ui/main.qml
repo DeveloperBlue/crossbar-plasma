@@ -173,11 +173,19 @@ PlasmoidItem {
         return Number(desk.position) + 1;
     }
 
-    // Tooltip and accessible name: the desktop's name, or "Desktop N" when unnamed
+    // Accessible name: the desktop's name, or "Desktop N" when unnamed
     function desktopLabel(desk) {
         if (!desk)
             return "";
         return desk.name || ("Desktop " + desktopNumber(desk));
+    }
+
+    // Hover tooltip: the pager number (what "Window to Desktop N" and the tile show),
+    // then the name, e.g. "4 · Desktop 7"
+    function desktopTooltip(desk) {
+        if (!desk)
+            return "";
+        return desktopNumber(desk) + " · " + desktopLabel(desk);
     }
 
     // Grid rows that actually have a desktop in this column (top → bottom).
@@ -677,11 +685,21 @@ PlasmoidItem {
                                                         Kirigami.Theme.backgroundColor.b, 0.85)
                                 }
 
+                                // Plasma's own tooltip: it opens beside the panel, not over the
+                                // cell, so it never covers the click target. Sits under the
+                                // MouseArea; the MouseArea doesn't take hover, so this does.
+                                PlasmaCore.ToolTipArea {
+                                    anchors.fill: parent
+                                    z: 9
+                                    active: Plasmoid.configuration.showDesktopTooltips && !!page.desk
+                                    location: Plasmoid.location
+                                    mainText: root.desktopTooltip(page.desk)
+                                }
+
                                 MouseArea {
                                     anchors.fill: parent
                                     z: 10
                                     enabled: !!page.desk
-                                    hoverEnabled: Plasmoid.configuration.showDesktopTooltips
                                     cursorShape: page.desk ? Qt.PointingHandCursor : Qt.ArrowCursor
                                     onClicked: root.activateDesktop(page.desk)
 
@@ -692,12 +710,6 @@ PlasmoidItem {
                                     Accessible.checkable: true
                                     Accessible.checked: page.isCurrent
                                     Accessible.onPressAction: root.activateDesktop(page.desk)
-
-                                    QQC2.ToolTip.visible: containsMouse
-                                                          && Plasmoid.configuration.showDesktopTooltips
-                                                          && !!page.desk
-                                    QQC2.ToolTip.text: root.desktopLabel(page.desk)
-                                    QQC2.ToolTip.delay: 400
                                 }
                             }
                         }

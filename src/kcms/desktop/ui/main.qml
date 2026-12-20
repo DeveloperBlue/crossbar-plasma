@@ -553,6 +553,16 @@ KCM.AbstractKCM {
                                                 readonly property string deskId: modelData
                                                 readonly property string deskName:
                                                     kcm.desktopsModel.desktopNames[deskId] || ""
+                                                // The number the CrossBar Pager shows and "Window to Desktop N"
+                                                // uses: the desktop's place in KWin's list (columns left to
+                                                // right, top to bottom), counting from 1.
+                                                readonly property int pagerNumber: {
+                                                    const heights = kcm.desktopsModel.columnHeights;
+                                                    let n = localIndex + 1;
+                                                    for (let c = 0; c < colBuilder.colIndex; ++c)
+                                                        n += Number(heights[c]) || 0;
+                                                    return n;
+                                                }
 
                                                 width: layoutScroll.panelW
                                                 height: layoutScroll.panelH
@@ -627,6 +637,33 @@ KCM.AbstractKCM {
                                                     font.bold: deskPanel.isHome
                                                     font.pointSize: Kirigami.Theme.smallFont.pointSize
                                                     clip: true
+                                                }
+
+                                                // Pager number badge, top left
+                                                Rectangle {
+                                                    id: numberBadge
+                                                    objectName: "pagerNumberBadge"
+                                                    anchors.top: parent.top
+                                                    anchors.left: parent.left
+                                                    anchors.margins: 2
+                                                    z: 2
+                                                    width: Math.max(height, badgeText.implicitWidth + 6)
+                                                    height: badgeText.implicitHeight + 2
+                                                    radius: height / 2
+                                                    color: Kirigami.Theme.backgroundColor
+                                                    border.width: 1
+                                                    border.color: deskPanel.isHome
+                                                        ? Kirigami.Theme.highlightColor
+                                                        : Kirigami.Theme.disabledTextColor
+
+                                                    Text {
+                                                        id: badgeText
+                                                        anchors.centerIn: parent
+                                                        text: String(deskPanel.pagerNumber)
+                                                        color: Kirigami.Theme.textColor
+                                                        font.pointSize: Kirigami.Theme.smallFont.pointSize
+                                                        font.bold: true
+                                                    }
                                                 }
 
                                                 QQC2.TextField {
