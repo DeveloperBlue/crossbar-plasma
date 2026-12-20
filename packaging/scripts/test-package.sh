@@ -117,19 +117,14 @@ check "dpkg reports crossbar-plasma installed" \
 DEPENDS="$(dpkg-query -W -f='${Depends}' crossbar-plasma)"
 check "Depends pins kwin-wayland to one Plasma series (epoch 4, >= and <<)" \
   grep -qE 'kwin-wayland \(>= 4:[0-9.]+\).*kwin-wayland \(<< 4:[0-9.]+~\)' <<<"$DEPENDS"
-# The pager runs /usr/bin/python3 with dasbus and gdbus. Checked before the test
-# tools below bring in python3 themselves.
-for dep in python3 python3-dasbus libglib2.0-bin; do
-  check "Depends declares $dep (the pager needs it)" grep -qE "(^|, )$dep(,| |$)" <<<"$DEPENDS"
-done
-check "the pager's /usr/bin/python3 can import dasbus" /usr/bin/python3 -c 'import dasbus'
-check "the pager's gdbus is on PATH" command -v gdbus
+check "the pager's D-Bus QML module (from plasma-workspace) is installed" \
+  test -f "/usr/lib/$(uname -m)-linux-gnu/qt6/qml/org/kde/plasma/workspace/dbus/qmldir"
 
 {
-  # Test tools only: kcmshell6, dbus-daemon, python3-gi for the D-Bus checks,
-  # and the accessibility bus plus its Python bindings to drive the settings
-  # page and the pager.
-  apt-get install -y --no-install-recommends kde-cli-tools dbus python3-gi \
+  # Test tools only: kcmshell6, dbus-daemon, gdbus, python3-gi for the D-Bus
+  # checks, and the accessibility bus plus its Python bindings to drive the
+  # settings page and the pager.
+  apt-get install -y --no-install-recommends kde-cli-tools dbus libglib2.0-bin python3-gi \
     at-spi2-core gir1.2-atspi-2.0
 } >>"$OUT/apt.log" 2>&1 || fail "apt install of the test tools (see apt.log)"
 pass "apt installs the test tools"
@@ -246,14 +241,11 @@ check_qml_log "$OUT/kcmshell6-a11y.log" a11y
 # --------------------------------------------------------------------------
 stage "6. CrossBar Pager on a panel"
 
-# Every KWin method the installed pager names in a gdbus call exists on the
-# installed KWin. This also covers calls no check below makes (setColumnRow).
+# Every KWin method the installed pager calls exists on the installed KWin.
+# This also covers calls no check below makes (setColumnRow).
 PAGER_QML="/usr/share/plasma/plasmoids/$PAGER_ID/contents/ui/main.qml"
 VDM_INTROSPECT="$(gdbus introspect --session -d org.kde.KWin -o /VirtualDesktopManager)"
-PAGER_METHODS="$({
-  grep -oE 'VirtualDesktopManager\.[A-Za-z]+' "$PAGER_QML" | cut -d. -f2
-  grep -oE 'editLayout\("[A-Za-z]+"' "$PAGER_QML" | cut -d'"' -f2
-} | sort -u)"
+PAGER_METHODS="$(grep -oE 'callKWin\("[A-Za-z]+"' "$PAGER_QML" | cut -d'"' -f2 | sort -u)"
 check "found the KWin methods the pager calls" test -n "$PAGER_METHODS"
 for method in $PAGER_METHODS; do
   check "KWin has $method, which the pager calls" grep -qE "^ +$method\(" <<<"$VDM_INTROSPECT"
@@ -292,7 +284,7 @@ kill "$PLASMA_PID" "$KAMD_PID" 2>/dev/null || true
 wait "$PLASMA_PID" "$KAMD_PID" 2>/dev/null || true
 PLASMA_PID=""
 KAMD_PID=""
-if grep -E "$PAGER_ID.*($QML_ERRORS)|IC pager JSON error" "$OUT/plasmashell.log" >"$OUT/qml-errors-pager.txt"; then
+if grep -E "$PAGER_ID.*($QML_ERRORS)" "$OUT/plasmashell.log" >"$OUT/qml-errors-pager.txt"; then
   cat "$OUT/qml-errors-pager.txt"
   fail "pager has QML errors (see qml-errors-pager.txt)"
 fi
