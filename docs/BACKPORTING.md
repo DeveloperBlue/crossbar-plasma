@@ -132,18 +132,20 @@ tag scheme), the CI `pull_request` branch list, and the branch tables.
 
 ## Verify every port
 
+Use CI. It builds the branch in its own Ubuntu container, runs the autotests,
+then builds and package-tests the `.deb`. Pushing does **not** start it; run it
+by hand after pushing both branches:
+
 ```bash
-cmake -S . -B build-ic -DBUILD_TESTING=ON
-cmake --build build-ic --target testCrossbarColumnLayout testVirtualDesktop testVirtualDesktops
-dbus-run-session -- build-ic/bin/testCrossbarColumnLayout
-dbus-run-session -- build-ic/bin/testVirtualDesktop
-QT_QPA_PLATFORM=offscreen dbus-run-session -- build-ic/bin/testVirtualDesktops
+gh workflow run release-ubuntu.yml -R <your-fork> --ref crossbar -f lts-ref=plasma-6.6
 ```
 
-Then build the `.deb` and run the package test in the branch's Ubuntu
-container ([TESTING.md](TESTING.md)), or run `ci.yml` on the branch with
-`workflow_dispatch`. A port is done when all of it passes; the manual checks
-in TESTING.md follow once per Plasma series.
+Pass `-R` explicitly: `gh` defaults to the upstream KDE repo. A manual run builds
+both rows and publishes nothing. A port is done when both rows pass; the manual
+checks in [TESTING.md](TESTING.md) follow once per Plasma series.
+
+Build locally only to debug a failing test
+([commands](TESTING.md#build-job-autotests)); it is a full KWin build.
 
 Rebases rewrite history: push with `--force-with-lease`, and never rebase a
 release tag (tags stay on the commits that were released).
