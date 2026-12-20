@@ -20,7 +20,10 @@ PlasmoidItem {
     id: root
 
     preferredRepresentation: compactRepresentation
-    toolTipMainText: "CrossBar Pager"
+    // The applet tooltip is Plasma's own: it opens beside the panel, never over a
+    // cell. It names the cell under the pointer, else the pager.
+    property string tipDeskId: ""
+    toolTipMainText: tipDeskId ? desktopTooltip(deskById(tipDeskId)) || "CrossBar Pager" : "CrossBar Pager"
     toolTipSubText: notCrossbarSession ? "Not a CrossBar session"
         : (columnCount > 0 ? (columnCount + " columns") : "Waiting for KWin…")
 
@@ -178,6 +181,14 @@ PlasmoidItem {
         if (!desk)
             return "";
         return desk.name || ("Desktop " + desktopNumber(desk));
+    }
+
+    function deskById(id) {
+        for (var i = 0; i < desktopList.length; ++i) {
+            if (String(desktopList[i].id) === id)
+                return desktopList[i];
+        }
+        return null;
     }
 
     // Hover tooltip: the pager number (what "Window to Desktop N" and the tile show),
@@ -685,37 +696,22 @@ PlasmoidItem {
                                                         Kirigami.Theme.backgroundColor.b, 0.85)
                                 }
 
-                                // Plasma's own tooltip: it opens beside the panel, not over the
-                                // cell, so it never covers the click target. It is shown from
-                                // the HoverHandler below, not from its own hover: an item that
-                                // accepts hover events hides the pointer from the column's
-                                // HoverHandler, which picks the right-click menu's desktop.
-                                PlasmaCore.ToolTipArea {
-                                    id: cellTip
-                                    anchors.fill: parent
-                                    enabled: false
-                                    active: Plasmoid.configuration.showDesktopTooltips && !!page.desk
-                                    location: Plasmoid.location
-                                    mainText: root.desktopTooltip(page.desk)
-                                }
-
-                                HoverHandler {
-                                    id: cellHover
-                                    enabled: cellTip.active
-                                    onHoveredChanged: {
-                                        if (hovered) {
-                                            cellTipTimer.restart();
-                                        } else {
-                                            cellTipTimer.stop();
-                                            cellTip.hideToolTip();
-                                        }
+                                Component.onDestruction: {
+                                    // A layout change can rebuild the cell under a resting pointer
+                                    if (page.desk && root.tipDeskId === String(page.desk.id)) {
+                                        root.tipDeskId = "";
                                     }
                                 }
 
-                                Timer {
-                                    id: cellTipTimer
-                                    interval: 400
-                                    onTriggered: cellTip.showToolTip()
+                                HoverHandler {
+                                    enabled: !!page.desk && Plasmoid.configuration.showDesktopTooltips
+                                    onHoveredChanged: {
+                                        if (hovered) {
+                                            root.tipDeskId = String(page.desk.id);
+                                        } else if (root.tipDeskId === String(page.desk ? page.desk.id : "")) {
+                                            root.tipDeskId = "";
+                                        }
+                                    }
                                 }
 
                                 MouseArea {
