@@ -88,6 +88,9 @@ manual: [TESTING.md](TESTING.md).
 | [`ci.yml`](../.github/workflows/ci.yml) | manual, pull requests, called by release | Build, run the autotests, build the `.deb`, then install and test it in a fresh container (results and settings-page screenshots in the `package-test-*` artifact). Pull requests build on the branch's own Ubuntu release (`ubuntu:26.10` on `crossbar`, `ubuntu:26.04` on `plasma-6.6`) |
 | [`release-ubuntu.yml`](../.github/workflows/release-ubuntu.yml) | tag `cb-*`, manual | For each row (26.10 / Plasma 6.7 from `crossbar`, 26.04 LTS / Plasma 6.6 from `plasma-6.6`), runs CI (build, autotests, package test). Tags publish one GitHub Release with the exact `.deb` files the package test installed |
 
+Neither workflow runs on a plain push (the KWin build is expensive). Start one
+with `gh workflow run release-ubuntu.yml -R <your-fork> --ref crossbar`.
+
 The release workflow lives on `crossbar` and builds both branches. Manual runs
 leave the tested `.deb` files as `ci-deb-*` artifacts without publishing; install
 those to try exactly what a release would ship. A manual run builds the 6.6 row from
