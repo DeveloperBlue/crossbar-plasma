@@ -258,7 +258,6 @@ def cmd_add_panel():
             return False
     if not report(wait_for(ready, timeout=60, interval=0.5), "plasmashell answers on D-Bus"):
         return False
-    # The cell tooltip opens under the pointer and takes the right-click, so it is off.
     out = plasma_script(f"""
         panels().forEach(function (p) {{ p.remove(); }});
         var panel = new Panel;
@@ -266,7 +265,6 @@ def cmd_add_panel():
         panel.floating = false;
         var pager = panel.addWidget("{PAGER_ID}");
         pager.currentConfigGroup = ["General"];
-        pager.writeConfig("showDesktopTooltips", false);
         pager.reloadConfig();
         print(panels().length + " " + panel.widgets().length + " " + pager.type);
     """).strip()

@@ -173,9 +173,5 @@ minutes, most of it installing the package's dependencies.
 
 ## Known issues
 
-- The pager's hover tooltip is Plasma's own tooltip window, which opens beside
-  the panel instead of over the cell. The old in-panel tooltip swallowed clicks
-  once it showed (after 400 ms). The test still turns `showDesktopTooltips`
-  off, so tooltips are only checked by hand.
 - The settings page logs QML binding loops (`main.qml` lines 223 and 375).
   Cosmetic; the job summary counts them.
