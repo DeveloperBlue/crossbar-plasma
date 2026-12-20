@@ -646,11 +646,11 @@ KCM.AbstractKCM {
                                                     anchors.top: parent.top
                                                     anchors.left: parent.left
                                                     // Clear of the panel's border (up to 2px) with a little air
-                                                    anchors.margins: 5
+                                                    anchors.margins: 4
                                                     z: 2
-                                                    width: Math.max(height, badgeText.implicitWidth + 4)
-                                                    height: badgeText.implicitHeight + 2
-                                                    radius: 3
+                                                    width: Math.max(height, badgeText.implicitWidth + 3)
+                                                    height: badgeText.implicitHeight + 1
+                                                    radius: 2
                                                     color: Qt.rgba(Kirigami.Theme.textColor.r,
                                                                    Kirigami.Theme.textColor.g,
                                                                    Kirigami.Theme.textColor.b, 0.14)
@@ -660,7 +660,7 @@ KCM.AbstractKCM {
                                                         anchors.centerIn: parent
                                                         text: String(deskPanel.pagerNumber)
                                                         color: Kirigami.Theme.textColor
-                                                        font.pointSize: Kirigami.Theme.smallFont.pointSize
+                                                        font.pointSize: Math.max(6, Kirigami.Theme.smallFont.pointSize - 2)
                                                         font.bold: true
                                                     }
                                                 }
