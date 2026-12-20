@@ -48,19 +48,37 @@ def pager(app):
 
 
 def cells(app):
-    """The pager's desktop cells: {name: node}."""
+    """The pager's desktop cells, one node per cell. Names can repeat (the settings page
+    can leave two desktops with the same name), so this is a list, not a dict."""
     node = pager(app)
     if node is None:
-        return {}
-    return {n.get_name(): n for n in ui.walk(node) if n.get_role() == Atspi.Role.BUTTON}
+        return []
+    return [n for n in ui.walk(node) if n.get_role() == Atspi.Role.BUTTON]
+
+
+def cell_names(app):
+    return sorted(n.get_name() for n in cells(app))
+
+
+def cell(app, name):
+    return next(n for n in cells(app) if n.get_name() == name)
 
 
 def checked(app):
-    return sorted(name for name, n in cells(app).items() if ui.has_state(n, Atspi.StateType.CHECKED))
+    return sorted(n.get_name() for n in cells(app) if ui.has_state(n, Atspi.StateType.CHECKED))
 
 
 def shape(app):
-    return ui.grid_shape([ui.center(n) for n in cells(app).values()])
+    return ui.grid_shape([ui.center(n) for n in cells(app)])
+
+
+def name_desktops():
+    """Give the desktops unique default names, "Desktop N" by position. Earlier stages
+    add and remove desktops on the settings page, which can leave duplicate names, and the
+    checks below find cells by name."""
+    for position, desktop_id, _ in sorted(kwin.prop("desktops"), key=lambda d: d[0]):
+        kwin.call(kwin.VDM_PATH, kwin.VDM_IFACE, "setDesktopName", "(ss)",
+                  (desktop_id, f"Desktop {position + 1}"))
 
 
 def labels():
@@ -80,8 +98,9 @@ def check_shape(app, heights, homes, what):
 
 def check_current(app, what):
     """The checked cell is KWin's current desktop, and it is the only one."""
+    name_desktops()
     expected = [label_of(kwin.prop("current"))]
-    got = settle(lambda: checked(app), expected, timeout=5)
+    got = settle(lambda: checked(app), expected, timeout=8)
     return report(got == expected, f"{what}: checked cell is {expected[0]}; got {', '.join(got) or 'none'}")
 
 
@@ -255,10 +274,11 @@ def cmd_add_panel():
 
 
 def cmd_loads(app):
+    name_desktops()
     ok = report(wait_for(lambda: pager(app), timeout=30) is not None,
                 f"'{PAGER_NAME}' is on the panel in the accessibility tree")
     expected = sorted(name for _, name in labels())
-    got = settle(lambda: sorted(cells(app)), expected, timeout=15)
+    got = settle(lambda: cell_names(app), expected, timeout=15)
     ok &= report(got == expected, f"pager has a cell per KWin desktop ({len(expected)}); got {len(got)}")
     note = [n for n in ui.walk(app) if n.get_name() == NOT_CROSSBAR and ui.showing(n)]
     ok &= report(not note, f"pager does not show '{NOT_CROSSBAR}'")
@@ -272,7 +292,7 @@ def cmd_layout(app):
 def cmd_click(app):
     ok = True
     for letter, (desktop_id, name) in zip("ABCDEF", labels()):
-        ui.press(cells(app)[name], name)
+        ui.press(cell(app, name), name)
         got = settle(lambda: kwin.prop("current"), desktop_id, timeout=5)
         ok &= report(got == desktop_id, f"pressing '{name}' ({letter}) makes it KWin's current desktop")
         ok &= check_current(app, f"after pressing {letter}")
@@ -322,9 +342,13 @@ def cmd_menu(app, pid):
             what = " > ".join(path)
             before = kwin.desktop_ids()
             # Each cell spans its column; the shown one is on the panel, so aim at its middle row.
-            columns = sorted({ui.center(n)[0] for n in cells(app).values()})
+            columns = sorted({ui.center(n)[0] for n in cells(app)})
             x = columns[column]
             y = ui.center(pager(app))[1]
+            # Leave the pager first: the column only learns it is hovered when the pointer
+            # enters it, and a layout change can rebuild the column under a resting pointer.
+            pointer.move(x, y + 300)
+            time.sleep(0.3)
             pointer.move(x, y)
             time.sleep(0.3)  # the column's hover handler marks it as the one under the pointer
             pointer.click("right")

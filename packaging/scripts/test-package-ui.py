@@ -61,12 +61,20 @@ def find_app(pid):
     return app
 
 
-def walk(node):
-    yield node
+def walk(node, seen=None):
+    """Every node under this one. Qt on 26.10 lists the page's contents twice (once under
+    the application, once under its dialog), so a node seen again with the same role, name
+    and position is skipped."""
+    seen = set() if seen is None else seen
+    box = node.get_extents(Atspi.CoordType.WINDOW)
+    key = (node.get_role(), node.get_name(), box.x, box.y, box.width, box.height)
+    if key not in seen:
+        seen.add(key)
+        yield node
     for i in range(node.get_child_count()):
         child = node.get_child_at_index(i)
         if child is not None:
-            yield from walk(child)
+            yield from walk(child, seen)
 
 
 def has_state(node, state):
