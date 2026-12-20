@@ -75,7 +75,7 @@ The pager can be installed into your profile with
 | Layer | What | How |
 |---|---|---|
 | A + B | Column layout, navigation, adding and removing desktops, and the D-Bus API on a 1-2-2-1 fixture | `testCrossbarColumnLayout` (runs in CI) |
-| Stock | KWin's own virtual desktop tests, which cover the plain grid | `testVirtualDesktop`, `testVirtualDesktops` (run in CI) |
+| Stock | KWin's own virtual desktop tests (plain grid, removal, Rows), run against CrossBar; 11 `left()`/`right()` expectations in `testVirtualDesktops` are adjusted to CrossBar's remembered-row landing | `testVirtualDesktop`, `testVirtualDesktops` (run in CI) |
 | Smoke | Same fixture against a live session | `packaging/scripts/smoke-crossbar-dbus.sh` |
 | Package | Installs the `.deb` in a clean container; navigation through the real shortcut slots, the per-output D-Bus calls, the settings page (with screenshots, and driven through its accessibility tree), the CrossBar Pager on a `plasmashell` panel (cells, clicks, right-click menu) and the session launcher | `packaging/scripts/test-package.sh` (runs in CI) |
 | C | Visual checklist | `packaging/scripts/verify-crossbar-visual.sh` |
