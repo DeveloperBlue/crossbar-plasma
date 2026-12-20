@@ -95,55 +95,10 @@ the `lts-ref` input (default: branch `plasma-6.6`).
 
 ### Branches
 
-| Branch | KWin | Ubuntu | Role |
-|---|---|---|---|
-| `crossbar` | newest supported (6.7) | 26.10 | Development: new work lands here first |
-| `plasma-6.6` | 6.6 | 26.04 LTS | Maintenance: gets finished changes from `crossbar` |
-
-Each branch is one pinned KWin release with the CrossBar commits on top. They
-never merge into each other, because that would bring in the other KWin
-version. Short-lived feature branches go into `crossbar` through a pull request.
-
-When a new Plasma version comes out (for example 6.8):
-
-1. If the current one stays supported, keep it as a branch:
-   `git branch crossbar-6.7 crossbar`.
-2. Rebase `crossbar` onto the new KWin release tag.
-3. Add a row to the matrix in `release-ubuntu.yml`, and set each branch's
-   `ci.yml` defaults to its Ubuntu release.
-
-Remove a branch from the matrix when its Ubuntu release reaches end of support.
-
-### Keeping the branches in sync
-
-Develop on `crossbar`, then cherry-pick each change onto `plasma-6.6`. Files
-outside `src/` and `autotests/` (packaging, pager, docs, CI) normally apply
-unchanged. KWin code may need adapting, because 6.6 has a single current
-desktop (no per-output virtual desktops) and a single `SlideEffect` (no
-`SlideEffectScreen`). What the 6.6 port needed:
-
-- `virtualdesktops.cpp/.h`: one `m_current` instead of `m_currentDesktops`
-  keyed by output; `VirtualDesktopGrid` is `KWIN_EXPORT`ed (the autotest links
-  to it).
-- `dbusinterface.cpp`: `currentOnOutput` and `setCurrentOnOutput` keep the same
-  D-Bus signature, validate the output name, and read or set the one current
-  desktop.
-- `plugins/slide/slide.cpp`: the Slide changes live in `SlideEffect`, and
-  `effects->currentDesktop(m_screen)` becomes `effects->currentDesktop()`.
-- `autotests/integration/CMakeLists.txt`: 6.6's `integrationTest()` has no
-  `PROPERTIES` argument.
-- The pager asks `VirtualDesktopInfo` for the per-screen current desktop only
-  when that call exists (6.7 and later).
-
-Do not diff against the upstream tag to find your changes: `v6.7.5` is not an
-ancestor of `crossbar`, so that would also revert upstream's own 6.7.5 commits.
-Diff against the point where the branch left upstream (`git merge-base`).
-Ubuntu's `kwin` has epoch 4, so `Depends` pins use `>= 4:<version>` and
-`<< 4:<next minor>~`.
-
-Keep these different per branch: the KWin version in `CMakeLists.txt`, the
-`ubuntu:` image and labels in `ci.yml` defaults, and `PROJECT_DEP_VERSION` on
-`plasma-6.6` (Ubuntu 26.04 ships some Plasma libraries at 6.6.4).
+`crossbar` is development (newest KWin); each supported LTS has a
+`plasma-<ver>` branch. How changes move between them, KWin point-release and
+series upgrades, new LTS branches, and the known conflicts:
+[BACKPORTING.md](BACKPORTING.md).
 
 ### Cutting a release
 
