@@ -478,7 +478,6 @@ PlasmoidItem {
             active: Plasmoid.configuration.showDesktopTooltips && !root.notCrossbarSession
             location: Plasmoid.location
             mainText: root.toolTipMainText
-            subText: root.toolTipSubText
 
             Row {
                 anchors.centerIn: parent
