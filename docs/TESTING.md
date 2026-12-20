@@ -49,7 +49,7 @@ It stops at the first failure. Results, logs and a screenshot are in the
 
 | Stage | Checks |
 |---|---|
-| 1. Install | `apt` resolves the dependencies; `Depends` pins one Plasma series and declares what the pager runs (`python3`, `python3-dasbus`, `libglib2.0-bin`); the `crossbar` link, session entry, session env script and pager metadata are right |
+| 1. Install | `apt` resolves the dependencies; `Depends` pins one Plasma series; the pager's D-Bus QML module (from `plasma-workspace`) is present; the `crossbar` link, session entry, session env script and pager metadata are right |
 | 2. Compositor | KWin starts and loads `/opt/crossbar`'s `libkwin`, not the stock one |
 | 3. Core features | The fixture walked through KWin's real shortcut slots (`slotSwitchDesktopUp/Down/Left/Right`, run as KWin scripts), 9 steps, expected desktop after each. Then the per-output D-Bus calls |
 | 4. Settings page | `kcmshell6` loads CrossBar's page from `/opt/crossbar` with no QML errors; screenshot `kcm-1-2-2-1.png` through Qt's VNC platform plugin |
@@ -73,8 +73,8 @@ clears it), and show KWin's layout when opened fresh. This stage exists because
 stage 4 sets layouts over D-Bus and so never used the page's own Apply.
 
 **Stage 6** ([`test-package-pager.py`](../packaging/scripts/test-package-pager.py)):
-every KWin method the installed pager calls through `gdbus` exists on the
-installed KWin. Then a throwaway `plasmashell` puts the pager alone on a panel
+every KWin method the installed pager calls (`callKWin(...)` in its
+`main.qml`) exists on the installed KWin. Then a throwaway `plasmashell` puts the pager alone on a panel
 (scripted, as Plasma's default layouts do), and:
 
 - it loads, shows no "Not a CrossBar session", and has one cell per desktop;
@@ -116,9 +116,27 @@ Once per Plasma series, on a real Kubuntu install:
 | Two monitors; per-monitor desktops on 6.7 | one virtual output in CI |
 | Slide animation, the pager's look (icons, tooltips) | no OpenGL on the virtual backend; not asserted in the tree |
 
-`packaging/scripts/smoke-crossbar-dbus.sh` and
-`packaging/scripts/verify-crossbar-visual.sh` help with the live-session
-checks.
+For the navigation walk, build 1-2-2-1 in the settings page (or with
+`dbus-send --session --dest=org.kde.KWin --print-reply /VirtualDesktopManager
+org.kde.KWin.VirtualDesktopManager.setColumnLayout array:uint32:1,2,2,1
+array:uint32:0,1,0,0`, which changes the desktop count), give each desktop a
+distinct wallpaper or window, then check: from A, right lands on C; up B, down
+C; right D; down E, up D; right F; from D, left returns to the row last used in
+column 1.
+
+## What ships and what does not
+
+None of the test code is in the `.deb`:
+
+- `packaging/scripts/build.sh` configures with `-DBUILD_TESTING=OFF`, so no
+  autotest is compiled. CI reconfigures the same tree with tests on *after*
+  `build-deb.sh` has packaged it.
+- `build-deb.sh` copies only the install tree, the `crossbar` and
+  `crossbar-session` scripts, the session entry and env script, and the
+  pager's `contents/` and `metadata.json`. Nothing else under `packaging/`
+  (the package test and its helpers) is installed.
+- `trim-prefix.sh` then drops headers, CMake files, settings pages we do not
+  change and data stock KWin already installs, and strips debug info.
 
 ## Running the package test yourself
 

@@ -152,6 +152,7 @@ output of `crossbar status`.
 
 - [Building from source, tests, and releases](docs/BUILDING.md)
 - [Tests](docs/TESTING.md)
+- [Branches, backports and KWin upgrades](docs/BACKPORTING.md)
 - [Distribution and release plans](RELEASES.md)
 
 ## License
