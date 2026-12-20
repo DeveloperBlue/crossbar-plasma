@@ -645,16 +645,15 @@ KCM.AbstractKCM {
                                                     objectName: "pagerNumberBadge"
                                                     anchors.top: parent.top
                                                     anchors.left: parent.left
-                                                    anchors.margins: 2
+                                                    // Clear of the panel's border (up to 2px) with a little air
+                                                    anchors.margins: 5
                                                     z: 2
-                                                    width: Math.max(height, badgeText.implicitWidth + 6)
+                                                    width: Math.max(height, badgeText.implicitWidth + 4)
                                                     height: badgeText.implicitHeight + 2
-                                                    radius: height / 2
-                                                    color: Kirigami.Theme.backgroundColor
-                                                    border.width: 1
-                                                    border.color: deskPanel.isHome
-                                                        ? Kirigami.Theme.highlightColor
-                                                        : Kirigami.Theme.disabledTextColor
+                                                    radius: 3
+                                                    color: Qt.rgba(Kirigami.Theme.textColor.r,
+                                                                   Kirigami.Theme.textColor.g,
+                                                                   Kirigami.Theme.textColor.b, 0.14)
 
                                                     Text {
                                                         id: badgeText
