@@ -11,8 +11,6 @@ DROPIN_DIR="$CFG/systemd/user/plasma-kwin_wayland.service.d"
 ENV_DIR="$CFG/plasma-workspace/env"
 DROPIN="$DROPIN_DIR/crossbar.conf"
 ENV_SCRIPT="$ENV_DIR/crossbar.sh"
-LEGACY_DROPIN="$DROPIN_DIR/independent-columns.conf"
-LEGACY_ENV="$ENV_DIR/independent-columns.sh"
 SESSION_DROPIN="${XDG_RUNTIME_DIR:-/nonexistent}/systemd/user/plasma-kwin_wayland.service.d/crossbar-session.conf"
 
 libdir() {
@@ -76,9 +74,6 @@ EOF
   chmod 644 "$DROPIN"
   chmod 755 "$ENV_SCRIPT"
 
-  # Legacy dev-era files sort after crossbar.conf and would override its PATH.
-  rm -f "$LEGACY_DROPIN" "$LEGACY_ENV"
-
   systemctl --user daemon-reload
   echo "CrossBar enabled for every Plasma login of this user, including \"Plasma (Wayland)\"."
   echo "Log out and back in to apply. Undo with: crossbar disable"
@@ -86,7 +81,7 @@ EOF
 
 cmd_disable() {
   local removed=0 f
-  for f in "$DROPIN" "$ENV_SCRIPT" "$LEGACY_DROPIN" "$LEGACY_ENV"; do
+  for f in "$DROPIN" "$ENV_SCRIPT"; do
     if [[ -e "$f" ]]; then
       rm -f "$f"
       removed=1
@@ -118,8 +113,6 @@ cmd_status() {
 
   if [[ -e "$DROPIN" ]]; then
     echo "always-on:  enabled ($DROPIN)"
-  elif [[ -e "$LEGACY_DROPIN" ]]; then
-    echo "always-on:  enabled by a legacy file; run \"crossbar enable\" or \"crossbar disable\""
   else
     echo "always-on:  off"
   fi
