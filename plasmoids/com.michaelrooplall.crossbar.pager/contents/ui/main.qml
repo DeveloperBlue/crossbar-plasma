@@ -13,7 +13,7 @@ import org.kde.kirigami as Kirigami
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.extras as PlasmaExtras
 import org.kde.plasma.plasmoid
-import org.kde.plasma.plasma5support as Plasma5Support
+import org.kde.plasma.workspace.dbus as DBus
 import org.kde.taskmanager as TaskManager
 
 PlasmoidItem {
@@ -87,19 +87,51 @@ PlasmoidItem {
         sortMode: TaskManager.TasksModel.SortAlpha
     }
 
-    readonly property string helperPath: {
-        var url = Qt.resolvedUrl("../scripts/kwin-desktops.py").toString();
-        if (url.indexOf("file://") === 0)
-            url = url.substring(7);
-        if (url.indexOf("localhost/") === 0)
-            url = url.substring(9);
-        return url;
+    // D-Bus values arrive wrapped; Number() and String() unwrap them.
+    function numbers(list) {
+        var out = [];
+        for (var i = 0; list && i < list.length; ++i)
+            out.push(Number(list[i]));
+        return out;
     }
 
-    function applyPayload(obj) {
-        if (!obj || obj.error)
+    // Row-major grid of desktops, null for holes, laid out the way KWin does.
+    function buildGrid(desks, rows, heights, homes) {
+        var grid = [];
+        var next = 0;
+        if (heights.length && heights.length === homes.length) {
+            var maxHome = Math.max.apply(null, homes);
+            var maxBelow = 0;
+            for (var c = 0; c < heights.length; ++c)
+                maxBelow = Math.max(maxBelow, heights[c] - 1 - homes[c]);
+            for (var y = 0; y < 1 + maxHome + maxBelow; ++y)
+                grid.push(new Array(heights.length).fill(null));
+            for (var x = 0; x < heights.length; ++x) {
+                var top = maxHome - homes[x];
+                for (var local = 0; local < heights[x] && next < desks.length; ++local)
+                    grid[top + local][x] = desks[next++];
+            }
+            return grid;
+        }
+        // No column layout: KWin's plain grid, filled row by row
+        rows = Math.max(1, rows);
+        var columns = Math.max(1, Math.ceil(desks.length / rows));
+        for (var r = 0; r < rows; ++r) {
+            var row = [];
+            for (var col = 0; col < columns; ++col)
+                row.push(next < desks.length ? desks[next++] : null);
+            grid.push(row);
+        }
+        return grid;
+    }
+
+    // props: KWin's VirtualDesktopManager properties. The current desktop comes
+    // from VirtualDesktopInfo instead, which knows the panel's screen.
+    function applyState(props) {
+        if (!props)
             return;
-        notCrossbarSession = obj.crossbar === false;
+        // Stock KWin has no columnRows: not a CrossBar compositor.
+        notCrossbarSession = props.columnRows === undefined;
         if (notCrossbarSession) {
             columnRows = [];
             columnHeights = [];
@@ -108,49 +140,24 @@ PlasmoidItem {
             desktopGrid = [];
             return;
         }
-        // current comes from VirtualDesktopInfo (per-screen); helper supplies grid + columnRows
-        desktopRows = Number(obj.rows) || 2;
-        columnRows = (obj.columnRows || []).map(function (v) { return Number(v); });
-        columnHeights = (obj.columnHeights || []).map(function (v) { return Number(v); });
-        columnHomes = (obj.columnHomes || []).map(function (v) { return Number(v); });
-        desktopList = (obj.desktops || []).map(function (d) {
-            return {
-                position: Number(d.position),
-                id: String(d.id),
-                name: String(d.name || "")
-            };
-        });
-        if (obj.grid && obj.grid.length) {
-            desktopGrid = obj.grid.map(function (row) {
-                return (row || []).map(function (cell) {
-                    if (!cell)
-                        return null;
-                    return {
-                        position: Number(cell.position),
-                        id: String(cell.id),
-                        name: String(cell.name || "")
-                    };
-                });
-            });
-        } else {
-            desktopGrid = [];
+        columnRows = numbers(props.columnRows);
+        columnHeights = numbers(props.columnHeights);
+        columnHomes = numbers(props.columnHomes);
+        var desks = [];
+        for (var i = 0; props.desktops && i < props.desktops.length; ++i) {
+            var d = props.desktops[i];
+            desks.push({ position: Number(d[0]), id: String(d[1]), name: String(d[2]) });
         }
+        desktopList = desks;
+        desktopGrid = buildGrid(desks, Number(props.rows), columnHeights, columnHomes);
+        desktopRows = desktopGrid.length;
         desktopPulse++;
     }
 
     function desktopAt(column, row) {
-        var cols = columnCount;
-        if (cols <= 0 || column < 0 || column >= cols || row < 0 || row >= desktopRows)
+        if (column < 0 || column >= columnCount || row < 0 || row >= desktopGrid.length)
             return null;
-        if (desktopGrid && desktopGrid.length) {
-            var gridRow = desktopGrid[row];
-            if (!gridRow || column >= gridRow.length)
-                return null;
-            return gridRow[column] || null;
-        }
-        // Legacy rectangular fallback
-        var index = row * cols + column;
-        return index < desktopList.length ? desktopList[index] : null;
+        return desktopGrid[row][column] || null;
     }
 
     function rememberedRow(column) {
@@ -260,42 +267,29 @@ PlasmoidItem {
         return 2;
     }
 
-    Plasma5Support.DataSource {
-        id: reader
-        engine: "executable"
-        onNewData: function (sourceName, data) {
-            var out = data["stdout"] ? String(data["stdout"]).trim() : "";
-            disconnectSource(sourceName);
-            if (!out)
-                return;
-            try {
-                root.applyPayload(JSON.parse(out));
-            } catch (e) {
-                console.warn("IC pager JSON error", e);
-            }
-        }
-    }
-
-    Plasma5Support.DataSource {
-        id: writer
-        engine: "executable"
-        onNewData: function (sourceName, data) {
-            disconnectSource(sourceName);
-            Qt.callLater(root.poll);
-        }
-    }
-
+    // Errors (KWin not up yet) are ignored; the next poll tries again.
     function poll() {
-        reader.connectSource("/usr/bin/python3 " + helperPath);
+        DBus.SessionBus.asyncCall({
+            service: "org.kde.KWin",
+            path: "/VirtualDesktopManager",
+            iface: "org.freedesktop.DBus.Properties",
+            member: "GetAll",
+            arguments: ["org.kde.KWin.VirtualDesktopManager"],
+            signature: "(s)"
+        }, function (reply) { root.applyState(reply.value); }, function () {});
     }
 
-    // method: addColumn, addDesktopAbove, addDesktopBelow or removeDesktop
-    function editLayout(method, deskId) {
-        var cmd = "gdbus call --session -d org.kde.KWin -o /VirtualDesktopManager "
-            + "-m org.kde.KWin.VirtualDesktopManager." + method;
-        if (deskId)
-            cmd += " '" + String(deskId).replace(/'/g, "") + "'";
-        writer.connectSource(cmd);
+    // Calls a KWin VirtualDesktopManager method, then polls. signature is the
+    // D-Bus type of args, e.g. "(uu)", or "" for none.
+    function callKWin(method, args, signature) {
+        DBus.SessionBus.asyncCall({
+            service: "org.kde.KWin",
+            path: "/VirtualDesktopManager",
+            iface: "org.kde.KWin.VirtualDesktopManager",
+            member: method,
+            arguments: args,
+            signature: signature
+        }, function () { Qt.callLater(root.poll); }, function () { Qt.callLater(root.poll); });
     }
 
     Connections {
@@ -317,7 +311,7 @@ PlasmoidItem {
             text: "Remove Virtual Desktop"
             icon.name: "list-remove"
             enabled: !root.notCrossbarSession && !!root.menuDesk && root.desktopList.length > 1
-            onTriggered: root.editLayout("removeDesktop", root.menuDesk.id)
+            onTriggered: root.callKWin("removeDesktop", [root.menuDesk.id], "(s)")
         },
         PlasmaCore.Action {
             text: "Configure Virtual Desktops"
@@ -334,19 +328,19 @@ PlasmoidItem {
         PlasmaExtras.MenuItem {
             text: "New Column"
             icon: "go-next"
-            onClicked: root.editLayout("addColumn", "")
+            onClicked: root.callKWin("addColumn", [], "")
         }
         PlasmaExtras.MenuItem {
             text: "Row Above"
             icon: "go-up"
             enabled: !!root.menuDesk
-            onClicked: root.editLayout("addDesktopAbove", root.menuDesk.id)
+            onClicked: root.callKWin("addDesktopAbove", [root.menuDesk.id], "(s)")
         }
         PlasmaExtras.MenuItem {
             text: "Row Below"
             icon: "go-down"
             enabled: !!root.menuDesk
-            onClicked: root.editLayout("addDesktopBelow", root.menuDesk.id)
+            onClicked: root.callKWin("addDesktopBelow", [root.menuDesk.id], "(s)")
         }
     }
 
@@ -367,32 +361,25 @@ PlasmoidItem {
     function activateDesktop(desktop) {
         if (!desktop || !desktop.id)
             return;
-        var id = String(desktop.id).replace(/'/g, "");
-        var screen = String(panelScreenName || "").replace(/'/g, "");
-        if (screen.length) {
+        if (panelScreenName.length) {
             // Per-output: switch only this panel's screen
-            writer.connectSource(
-                "gdbus call --session -d org.kde.KWin -o /VirtualDesktopManager "
-                + "-m org.kde.KWin.VirtualDesktopManager.setCurrentOnOutput "
-                + "'" + id + "' '" + screen + "'"
-            );
+            callKWin("setCurrentOnOutput", [String(desktop.id), panelScreenName], "(ss)");
             return;
         }
         // Fallback: global/active-output current
-        writer.connectSource(
-            "gdbus call --session -d org.kde.KWin -o /VirtualDesktopManager "
-            + "-m org.freedesktop.DBus.Properties.Set "
-            + "org.kde.KWin.VirtualDesktopManager current \"<'" + id + "'>\""
-        );
+        DBus.SessionBus.asyncCall({
+            service: "org.kde.KWin",
+            path: "/VirtualDesktopManager",
+            iface: "org.freedesktop.DBus.Properties",
+            member: "Set",
+            arguments: ["org.kde.KWin.VirtualDesktopManager", "current", new DBus.variant(String(desktop.id))],
+            signature: "(ssv)"
+        }, function () { Qt.callLater(root.poll); }, function () { Qt.callLater(root.poll); });
     }
 
     // Remember a row for a column without switching focus
     function setColumnRow(column, row) {
-        writer.connectSource(
-            "gdbus call --session -d org.kde.KWin -o /VirtualDesktopManager "
-            + "-m org.kde.KWin.VirtualDesktopManager.setColumnRow "
-            + Number(column) + " " + Number(row)
-        );
+        callKWin("setColumnRow", [Number(column), Number(row)], "(uu)");
     }
 
     function scrollColumn(column, deltaY) {
@@ -722,7 +709,7 @@ PlasmoidItem {
         Text {
             anchors.centerIn: parent
             visible: root.columnCount === 0
-            text: "IC…"
+            text: "CrossBar…"
             color: Kirigami.Theme.textColor
         }
     }
