@@ -158,13 +158,22 @@ def kwin_layout():
 
 
 def settle(read, expected, timeout=10.0):
-    """Poll read() until it returns expected; return the last value read."""
-    value = read()
+    """Poll read() until it returns expected; return the last value read.
+
+    A read that walks the accessibility tree while the app rebuilds it (a layout change
+    recreates the pager's cells) can reach a node that was destroyed mid-walk and get
+    "No such object path". That means not settled yet; only the last read may raise."""
     deadline = time.time() + timeout
-    while value != expected and time.time() < deadline:
+    while True:
+        try:
+            value = read()
+        except GLib.Error:
+            if time.time() >= deadline:
+                raise
+        else:
+            if value == expected or time.time() >= deadline:
+                return value
         time.sleep(0.2)
-        value = read()
-    return value
 
 
 def check_page(app, heights, homes, what):
