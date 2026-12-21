@@ -22,10 +22,6 @@
       <label>Icon size (0=small, 1=regular, 2=large)</label>
       <default>1</default>
     </entry>
-    <entry name="maxIcons" type="Int">
-      <label>Maximum icons per desktop cell</label>
-      <default>8</default>
-    </entry>
     <entry name="columnWidthMode" type="Int">
       <label>Column width (0=narrow, 1=normal, 2=wide)</label>
       <default>1</default>

@@ -240,7 +240,7 @@ PlasmoidItem {
         return false;
     }
 
-    // Icons for a desk + overflow count when capped by maxIcons
+    // App icons on a desk
     function iconsInfoForDesk(desk) {
         var empty = { icons: [], overflow: 0 };
         if (!desk || !Plasmoid.configuration.showIcons)
@@ -260,12 +260,8 @@ PlasmoidItem {
                 continue;
             all.push(allTasks.data(idx, Qt.DecorationRole));
         }
-        var max = Math.max(1, Number(Plasmoid.configuration.maxIcons) || 8);
-        if (all.length <= max)
-            return { icons: all, overflow: 0 };
-        // Reserve one slot for the +N badge
-        var keep = Math.max(1, max - 1);
-        return { icons: all.slice(0, keep), overflow: all.length - keep };
+        // Every icon is returned; the cell shows as many as fit and a +N for the rest
+        return { icons: all, overflow: 0 };
     }
 
     // Symmetric 2-row icon layout around the cell's vertical axis:
@@ -704,7 +700,6 @@ PlasmoidItem {
                                         allTasks.count;
                                         root.currentId;
                                         Plasmoid.configuration.showIcons;
-                                        Plasmoid.configuration.maxIcons;
                                         return root.iconsInfoForDesk(page.desk);
                                     }
                                     readonly property var icons: info.icons || []
