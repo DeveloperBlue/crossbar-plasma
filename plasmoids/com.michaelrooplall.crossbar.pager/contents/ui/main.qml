@@ -29,6 +29,7 @@ PlasmoidItem {
     // Connector name for this panel's screen (e.g. DP-1); set from compactRepresentation
     property string panelScreenName: ""
     property int desktopPulse: 0
+    readonly property int pageGap: 5
 
     // True when the running compositor is stock KWin (no CrossBar D-Bus API).
     property bool notCrossbarSession: false
@@ -74,10 +75,16 @@ PlasmoidItem {
 
     Connections {
         target: vdInfo
-        function onCurrentDesktopChanged() { root.desktopPulse++; }
+        // Poll too, so the column slides with the highlight instead of on the next tick
+        function onCurrentDesktopChanged() {
+            root.desktopPulse++;
+            root.poll();
+        }
         function onCurrentDesktopForScreenChanged(screenName) {
-            if (!root.panelScreenName.length || screenName === root.panelScreenName)
+            if (!root.panelScreenName.length || screenName === root.panelScreenName) {
                 root.desktopPulse++;
+                root.poll();
+            }
         }
     }
 
@@ -564,13 +571,15 @@ PlasmoidItem {
                         }
                     }
 
+                    // Desktops stacked with a gap, so their edges visibly travel on a slide
                     Column {
                         width: parent.width
-                        y: -col.rowShown * col.height
+                        spacing: root.pageGap
+                        y: -col.rowShown * (col.height + root.pageGap)
                         Behavior on y {
                             NumberAnimation {
-                                duration: 220
-                                easing.type: Easing.OutCubic
+                                duration: 280
+                                easing.type: Easing.InOutCubic
                             }
                         }
 
