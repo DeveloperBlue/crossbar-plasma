@@ -56,6 +56,10 @@ install -m 0644 "$PKG_ROOT/sessions/plasma-crossbar.desktop" \
 install -m 0644 "$PKG_ROOT/etc/crossbar-session.sh" \
   "$STAGE/etc/xdg/plasma-workspace/env/crossbar-session.sh"
 
+# Pager icon (theme icon "crossbar-pager", named in the pager's metadata.json).
+install -Dm 0644 "$PKG_ROOT/icons/crossbar-pager.svg" \
+  "$STAGE/usr/share/icons/hicolor/scalable/apps/crossbar-pager.svg"
+
 # Bundled plasmoid (in-tree). Override with PAGER_PACKAGE_DIR if needed.
 PAGER_PLUGIN_ID="com.michaelrooplall.crossbar.pager"
 PAGER_PACKAGE_DIR="${PAGER_PACKAGE_DIR:-$ROOT/plasmoids/${PAGER_PLUGIN_ID}}"
