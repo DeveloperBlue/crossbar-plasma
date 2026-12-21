@@ -39,7 +39,7 @@ session.
 
 ## How users get updates
 
-Today: new `cb-*` assets on GitHub Releases, installed by hand. Archive KWin
+Today: new `crossbar-*` assets on GitHub Releases, installed by hand. Archive KWin
 updates do not rebuild `/opt/crossbar`, and the `Depends` pin keeps apt from
 leaving a skewed install (a Plasma point release within the series is fine; a
 new series needs a new package).

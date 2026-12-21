@@ -86,7 +86,7 @@ manual: [TESTING.md](TESTING.md).
 | Workflow | Trigger | What it does |
 |---|---|---|
 | [`ci.yml`](../.github/workflows/ci.yml) | manual, pull requests, called by release | Build, run the autotests, build the `.deb`, then install and test it in a fresh container (results and settings-page screenshots in the `package-test-*` artifact). Pull requests build on the branch's own Ubuntu release (`ubuntu:26.10` on `crossbar`, `ubuntu:26.04` on `plasma-6.6`) |
-| `release-ubuntu.yml` on `crossbar` | tag `cb-*`, manual | For each row (26.10 / Plasma 6.7 from `crossbar`, 26.04 LTS / Plasma 6.6 from `plasma-6.6`), runs CI (build, autotests, package test). Tags publish one GitHub Release with the exact `.deb` files the package test installed |
+| `release-ubuntu.yml` on `crossbar` | tag `crossbar-*`, manual | For each row (26.10 / Plasma 6.7 from `crossbar`, 26.04 LTS / Plasma 6.6 from `plasma-6.6`), runs CI (build, autotests, package test). Tags publish one GitHub Release with the exact `.deb` files the package test installed |
 
 Neither workflow runs on a plain push (the KWin build is expensive). Start one
 with `gh workflow run release-ubuntu.yml -R <your-fork> --ref crossbar`.
@@ -106,15 +106,15 @@ series upgrades, new LTS branches, and the known conflicts:
 ### Cutting a release
 
 Bump [`packaging/VERSION`](../packaging/VERSION) on both branches, then tag
-both. Push the 6.6 tag first: the release for `cb-X` builds the 6.6 package
-from `plasma6.6/cb-X`, and that tag does not match `cb-*`, so it starts no
+both. Push the 6.6 tag first: the release for `crossbar-X` builds the 6.6 package
+from `plasma6.6/crossbar-X`, and that tag does not match `crossbar-*`, so it starts no
 workflow of its own.
 
 ```bash
-git tag -s plasma6.6/cb-1.0.0 plasma-6.6
-git tag -s cb-1.0.0 crossbar
-git push origin plasma6.6/cb-1.0.0
-git push origin cb-1.0.0
+git tag -s plasma6.6/crossbar-1.0.0 plasma-6.6
+git tag -s crossbar-1.0.0 crossbar
+git push origin plasma6.6/crossbar-1.0.0
+git push origin crossbar-1.0.0
 ```
 
 Distribution plans (PPA, COPR, rebasing onto new KWin releases) are in
