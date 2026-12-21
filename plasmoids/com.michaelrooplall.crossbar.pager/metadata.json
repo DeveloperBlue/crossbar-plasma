@@ -12,7 +12,7 @@
         "Category": "Windows and Tasks",
         "Copyright": "© 2026 Michael Rooplall. CrossBar is a fork of KWin; © the KDE contributors.",
         "Description": "Switch between your Crossbar-style virtual desktops",
-        "Icon": "preferences-desktop-virtual",
+        "Icon": "crossbar-pager",
         "Id": "com.michaelrooplall.crossbar.pager",
         "License": "GPL-2.0-or-later",
         "Name": "CrossBar Pager",
