@@ -38,6 +38,10 @@
       <label>Show desktop name on hover</label>
       <default>true</default>
     </entry>
+    <entry name="tooltipContent" type="Int">
+      <label>Tooltip text (0=number and name, 1=name only, 2=number only)</label>
+      <default>0</default>
+    </entry>
     <entry name="scrollEnabled" type="Bool">
       <label>Scroll wheel changes column desktop</label>
       <default>true</default>

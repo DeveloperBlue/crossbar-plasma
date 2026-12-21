@@ -197,11 +197,16 @@ PlasmoidItem {
         return null;
     }
 
-    // Hover tooltip: the pager number (what "Window to Desktop N" and the tile show),
-    // then the name, e.g. "4 · Desktop 7"
+    // Hover tooltip, per the "Tooltip shows" setting: the pager number (what
+    // "Window to Desktop N" and the tile show) and/or the name, e.g. "4 · Desktop 7"
     function desktopTooltip(desk) {
         if (!desk)
             return "";
+        var mode = Number(Plasmoid.configuration.tooltipContent);
+        if (mode === 1)
+            return desktopLabel(desk);
+        if (mode === 2)
+            return String(desktopNumber(desk));
         return desktopNumber(desk) + " · " + desktopLabel(desk);
     }
 
@@ -448,6 +453,25 @@ PlasmoidItem {
             value: Screen.name || ""
         }
 
+        // The tooltip's contents: Plasma's default layout is a large heading with wide
+        // padding, so the tooltip shows this plain label at normal size instead.
+        Item {
+            id: tipContent
+            visible: false  // the tooltip shows it; until then it must not draw in the panel
+            implicitWidth: tipLabel.implicitWidth + Kirigami.Units.smallSpacing * 4
+            implicitHeight: tipLabel.implicitHeight + Kirigami.Units.smallSpacing * 2
+
+            Kirigami.Theme.colorSet: Kirigami.Theme.Window
+            Kirigami.Theme.inherit: false
+
+            QQC2.Label {
+                id: tipLabel
+                anchors.centerIn: parent
+                text: root.toolTipMainText
+                textFormat: Text.PlainText
+            }
+        }
+
         readonly property int gap: 3
         readonly property int iconSize: {
             var mode = Number(Plasmoid.configuration.iconSizeMode);
@@ -495,6 +519,7 @@ PlasmoidItem {
                     active: Plasmoid.configuration.showDesktopTooltips && root.tipDeskId !== ""
                     location: Plasmoid.location
                     mainText: root.toolTipMainText
+                    mainItem: tipContent
                     property int rowShown: root.rememberedRow(colIndex)
                     property var shownDesk: root.desktopAt(colIndex, rowShown)
                     // Floors in this column only (holes omitted); XMB ticks use local index
