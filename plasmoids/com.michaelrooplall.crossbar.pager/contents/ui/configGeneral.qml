@@ -15,7 +15,6 @@ KCM.SimpleKCM {
     property alias cfg_numberSize: numberSize.currentIndex
     property alias cfg_showIcons: showIcons.checked
     property alias cfg_iconSizeMode: iconSizeMode.currentIndex
-    property alias cfg_maxIcons: maxIcons.value
     property alias cfg_columnWidthMode: columnWidthMode.currentIndex
     property alias cfg_highlightStyle: highlightStyle.currentIndex
     property alias cfg_showDesktopTooltips: showDesktopTooltips.checked
@@ -28,41 +27,6 @@ KCM.SimpleKCM {
     Kirigami.FormLayout {
         anchors.fill: parent
 
-        Kirigami.Separator {
-            Kirigami.FormData.isSection: true
-            Kirigami.FormData.label: i18n("Appearance")
-        }
-
-        QQC2.ComboBox {
-            id: columnWidthMode
-            Kirigami.FormData.label: i18n("Column width:")
-            model: [i18n("Narrow"), i18n("Normal"), i18n("Wide")]
-        }
-
-        QQC2.ComboBox {
-            id: highlightStyle
-            Kirigami.FormData.label: i18n("Current desktop highlight:")
-            model: [i18n("Subtle"), i18n("Normal"), i18n("Strong")]
-        }
-
-        QQC2.CheckBox {
-            id: showFloorMarks
-            Kirigami.FormData.label: i18n("Row markers:")
-            text: i18n("Show which row each column is on")
-        }
-
-        QQC2.ComboBox {
-            id: floorMarkStyle
-            Kirigami.FormData.label: i18n("Marker style:")
-            enabled: showFloorMarks.checked
-            model: [i18n("Bars"), i18n("Dots")]
-        }
-
-        Kirigami.Separator {
-            Kirigami.FormData.isSection: true
-            Kirigami.FormData.label: i18n("Desktop contents")
-        }
-
         QQC2.CheckBox {
             id: showNumbers
             Kirigami.FormData.label: i18n("Numbers:")
@@ -74,6 +38,10 @@ KCM.SimpleKCM {
             Kirigami.FormData.label: i18n("Number size:")
             enabled: showNumbers.checked
             model: [i18n("Small"), i18n("Regular"), i18n("Large")]
+        }
+
+        Item {
+            Kirigami.FormData.isSection: true
         }
 
         QQC2.CheckBox {
@@ -89,18 +57,25 @@ KCM.SimpleKCM {
             model: [i18n("Small"), i18n("Regular"), i18n("Large")]
         }
 
-        QQC2.SpinBox {
-            id: maxIcons
-            Kirigami.FormData.label: i18n("Icons per desktop, at most:")
-            enabled: showIcons.checked
-            from: 1
-            to: 24
-            stepSize: 1
+        Item {
+            Kirigami.FormData.isSection: true
         }
 
-        Kirigami.Separator {
+        QQC2.CheckBox {
+            id: showFloorMarks
+            Kirigami.FormData.label: i18n("Row markers:")
+            text: i18n("Show which row each column is on")
+        }
+
+        QQC2.ComboBox {
+            id: floorMarkStyle
+            Kirigami.FormData.label: i18n("Marker style:")
+            enabled: showFloorMarks.checked
+            model: [i18n("Bars"), i18n("Dots")]
+        }
+
+        Item {
             Kirigami.FormData.isSection: true
-            Kirigami.FormData.label: i18n("Tooltip")
         }
 
         QQC2.CheckBox {
@@ -116,9 +91,20 @@ KCM.SimpleKCM {
             model: [i18n("Number and name"), i18n("Name only"), i18n("Number only")]
         }
 
-        Kirigami.Separator {
+        Item {
             Kirigami.FormData.isSection: true
-            Kirigami.FormData.label: i18n("Behavior")
+        }
+
+        QQC2.ComboBox {
+            id: columnWidthMode
+            Kirigami.FormData.label: i18n("Column width:")
+            model: [i18n("Narrow"), i18n("Normal"), i18n("Wide")]
+        }
+
+        QQC2.ComboBox {
+            id: highlightStyle
+            Kirigami.FormData.label: i18n("Current desktop highlight:")
+            model: [i18n("Subtle"), i18n("Normal"), i18n("Strong")]
         }
 
         QQC2.CheckBox {
@@ -127,32 +113,26 @@ KCM.SimpleKCM {
             text: i18n("Scroll a column to move through its desktops")
         }
 
-        Kirigami.Separator {
-            Kirigami.FormData.isSection: true
-            Kirigami.FormData.label: i18n("Advanced")
-        }
-
-        QQC2.SpinBox {
-            id: pollInterval
+        RowLayout {
             Kirigami.FormData.label: i18n("Refresh interval:")
-            from: 200
-            to: 5000
-            stepSize: 100
-            textFromValue: function (value) {
-                return value + " ms";
-            }
-            valueFromText: function (text) {
-                return parseInt(text, 10);
-            }
-        }
+            spacing: Kirigami.Units.smallSpacing
 
-        QQC2.Label {
-            Layout.fillWidth: true
-            Layout.maximumWidth: Kirigami.Units.gridUnit * 20
-            wrapMode: Text.WordWrap
-            font: Kirigami.Theme.smallFont
-            opacity: 0.7
-            text: i18n("How often the pager re-reads the column layout. Switching desktops and app icons update right away.")
+            QQC2.SpinBox {
+                id: pollInterval
+                from: 200
+                to: 5000
+                stepSize: 100
+                textFromValue: function (value) {
+                    return value + " ms";
+                }
+                valueFromText: function (text) {
+                    return parseInt(text, 10);
+                }
+            }
+
+            Kirigami.ContextualHelpButton {
+                toolTipText: i18n("How often the pager re-reads the column layout. Switching desktops and app icons update right away.")
+            }
         }
     }
 }
