@@ -64,7 +64,9 @@ if [[ -d "$PAGER_PACKAGE_DIR" && -f "$PAGER_PACKAGE_DIR/metadata.json" ]]; then
   mkdir -p "$PLASMOID_DEST"
   # Copy package files only (skip install helper scripts).
   cp -a "$PAGER_PACKAGE_DIR/contents" "$PLASMOID_DEST/"
-  cp -a "$PAGER_PACKAGE_DIR/metadata.json" "$PLASMOID_DEST/"
+  # The pager's About page shows this version, so it follows the package's.
+  sed "s/^\(\s*\"Version\": \)\"[^\"]*\"/\1\"${CB_VERSION}\"/" \
+    "$PAGER_PACKAGE_DIR/metadata.json" >"$PLASMOID_DEST/metadata.json"
   mkdir -p "$STAGE/usr/share/plasma/plasmoids"
   ln -sfn "$PREFIX/share/plasma/plasmoids/${PAGER_PLUGIN_ID}" \
     "$STAGE/usr/share/plasma/plasmoids/${PAGER_PLUGIN_ID}"
