@@ -11,7 +11,7 @@
         "BugReportUrl": "https://github.com/DeveloperBlue/crossbar-plasma/issues",
         "Category": "Windows and Tasks",
         "Copyright": "© 2026 Michael Rooplall. CrossBar is a fork of KWin; © the KDE contributors.",
-        "Description": "Shows your CrossBar virtual desktops as columns, with the apps on each desktop. Click a desktop to switch to it, scroll to move up or down a column, and right-click to add or remove desktops. Needs the Plasma CrossBar session.",
+        "Description": "Switch between your Crossbar-style virtual desktops",
         "Icon": "preferences-desktop-virtual",
         "Id": "com.michaelrooplall.crossbar.pager",
         "License": "GPL-2.0-or-later",
