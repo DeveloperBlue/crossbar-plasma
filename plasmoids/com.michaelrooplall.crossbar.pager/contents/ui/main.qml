@@ -20,8 +20,7 @@ PlasmoidItem {
     id: root
 
     preferredRepresentation: compactRepresentation
-    // The applet tooltip is Plasma's own: it opens beside the panel, never over a
-    // cell. It names the cell under the pointer, else the pager.
+    // Desktop under the pointer, for the cell tooltip
     property string tipDeskId: ""
     toolTipMainText: tipDeskId ? desktopTooltip(deskById(tipDeskId)) || "CrossBar Pager" : "CrossBar Pager"
     toolTipSubText: notCrossbarSession ? "Not a CrossBar session"
@@ -471,272 +470,269 @@ PlasmoidItem {
             opacity: 0.7
         }
 
-        // Plasma's tooltip, wrapped around the strip. It opens beside the panel, never
-        // over a cell. The cells' handlers only watch the pointer, so this still sees it.
-        PlasmaCore.ToolTipArea {
-            anchors.fill: parent
-            active: Plasmoid.configuration.showDesktopTooltips && !root.notCrossbarSession
-            location: Plasmoid.location
-            mainText: root.toolTipMainText
+        Row {
+            anchors.centerIn: parent
+            visible: !root.notCrossbarSession
+            height: Math.max(compact.iconSize * 2 + 8, parent.height - 4)
+            spacing: compact.gap
 
-            Row {
-                anchors.centerIn: parent
-                visible: !root.notCrossbarSession
-                height: Math.max(compact.iconSize * 2 + 8, parent.height - 4)
-                spacing: compact.gap
+            Repeater {
+                model: Math.max(root.columnCount, 0)
 
-                Repeater {
-                    model: Math.max(root.columnCount, 0)
-
-                    delegate: Item {
-                        id: col
-                        property int colIndex: index
-                        property int rowShown: root.rememberedRow(colIndex)
-                        property var shownDesk: root.desktopAt(colIndex, rowShown)
-                        // Floors in this column only (holes omitted); XMB ticks use local index
-                        property var floorRows: root.validRowsForColumn(colIndex)
-                        property int floorIndex: {
-                            var rows = floorRows;
-                            for (var i = 0; i < rows.length; ++i) {
-                                if (Number(rows[i]) === rowShown)
-                                    return i;
-                            }
-                            return 0;
+                // Each column is Plasma's tooltip area, so the tooltip opens beside the
+                // panel right at that column, never over a cell. The cells' handlers only
+                // watch the pointer, so this still sees it.
+                delegate: PlasmaCore.ToolTipArea {
+                    id: col
+                    property int colIndex: index
+                    active: Plasmoid.configuration.showDesktopTooltips && root.tipDeskId !== ""
+                    location: Plasmoid.location
+                    mainText: root.toolTipMainText
+                    property int rowShown: root.rememberedRow(colIndex)
+                    property var shownDesk: root.desktopAt(colIndex, rowShown)
+                    // Floors in this column only (holes omitted); XMB ticks use local index
+                    property var floorRows: root.validRowsForColumn(colIndex)
+                    property int floorIndex: {
+                        var rows = floorRows;
+                        for (var i = 0; i < rows.length; ++i) {
+                            if (Number(rows[i]) === rowShown)
+                                return i;
                         }
+                        return 0;
+                    }
 
-                        width: compact.colW
-                        height: parent.height
-                        clip: true
+                    width: compact.colW
+                    height: parent.height
+                    clip: true
 
-                        HoverHandler {
-                            onHoveredChanged: {
-                                if (hovered)
-                                    root.hoveredColumn = col.colIndex;
-                                else if (root.hoveredColumn === col.colIndex)
-                                    root.hoveredColumn = -1;
-                            }
+                    HoverHandler {
+                        onHoveredChanged: {
+                            if (hovered)
+                                root.hoveredColumn = col.colIndex;
+                            else if (root.hoveredColumn === col.colIndex)
+                                root.hoveredColumn = -1;
                         }
+                    }
 
-                        // Scroll: preview other row, or switch if this is the active column
-                        WheelHandler {
-                            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                            onWheel: function (event) {
-                                var dy = event.angleDelta.y;
-                                if (dy === 0)
-                                    dy = event.pixelDelta.y;
-                                root.scrollColumn(col.colIndex, dy);
-                                event.accepted = true;
-                            }
+                    // Scroll: preview other row, or switch if this is the active column
+                    WheelHandler {
+                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                        onWheel: function (event) {
+                            var dy = event.angleDelta.y;
+                            if (dy === 0)
+                                dy = event.pixelDelta.y;
+                            root.scrollColumn(col.colIndex, dy);
+                            event.accepted = true;
                         }
+                    }
 
-                        // Floor marks: fixed vertical list; active index by opacity only.
-                        Item {
-                            id: tickRail
-                            visible: Plasmoid.configuration.showFloorMarks
-                                     && col.floorRows.length > 1
-                            z: 30
-                            anchors.right: parent.right
-                            anchors.rightMargin: 3
-                            anchors.top: parent.top
-                            anchors.bottom: parent.bottom
-                            width: 8
+                    // Floor marks: fixed vertical list; active index by opacity only.
+                    Item {
+                        id: tickRail
+                        visible: Plasmoid.configuration.showFloorMarks
+                                 && col.floorRows.length > 1
+                        z: 30
+                        anchors.right: parent.right
+                        anchors.rightMargin: 3
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        width: 8
 
-                            // 0 = bars, 1 = dots
-                            readonly property bool useDots: Number(Plasmoid.configuration.floorMarkStyle) === 1
-                            readonly property int markGap: useDots ? 4 : 3
-                            readonly property real markW: useDots ? 5 : 6
-                            readonly property real markH: useDots ? 5 : 3
-                            readonly property real markRadius: useDots ? 2.5 : 1
-
-                            Column {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: tickRail.markGap
-
-                                Repeater {
-                                    model: col.floorRows.length
-                                    delegate: Rectangle {
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        width: tickRail.markW
-                                        height: tickRail.markH
-                                        radius: tickRail.markRadius
-                                        color: Kirigami.Theme.textColor
-                                        opacity: index === col.floorIndex ? 0.95 : 0.35
-                                    }
-                                }
-                            }
-                        }
+                        // 0 = bars, 1 = dots
+                        readonly property bool useDots: Number(Plasmoid.configuration.floorMarkStyle) === 1
+                        readonly property int markGap: useDots ? 4 : 3
+                        readonly property real markW: useDots ? 5 : 6
+                        readonly property real markH: useDots ? 5 : 3
+                        readonly property real markRadius: useDots ? 2.5 : 1
 
                         Column {
-                            width: parent.width
-                            y: -col.rowShown * col.height
-                            Behavior on y {
-                                NumberAnimation {
-                                    duration: 220
-                                    easing.type: Easing.OutCubic
-                                }
-                            }
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: tickRail.markGap
 
                             Repeater {
-                                model: Math.max(root.desktopRows, 1)
-
+                                model: col.floorRows.length
                                 delegate: Rectangle {
-                                    id: page
-                                    property int rowIndex: index
-                                    property var desk: root.desktopAt(col.colIndex, rowIndex)
-                                    property bool isHole: !desk
-                                    property bool isCurrent: desk && desk.id === root.currentId
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    width: tickRail.markW
+                                    height: tickRail.markH
+                                    radius: tickRail.markRadius
+                                    color: Kirigami.Theme.textColor
+                                    opacity: index === col.floorIndex ? 0.95 : 0.35
+                                }
+                            }
+                        }
+                    }
 
-                                    width: col.width
-                                    height: col.height
-                                    radius: 3
-                                    opacity: isHole ? 0.25 : 1
-                                    color: isHole
-                                        ? "transparent"
-                                        : (isCurrent
-                                            ? Qt.rgba(Kirigami.Theme.highlightColor.r,
-                                                      Kirigami.Theme.highlightColor.g,
-                                                      Kirigami.Theme.highlightColor.b,
-                                                      root.highlightFillOpacity())
-                                            : Qt.rgba(Kirigami.Theme.backgroundColor.r,
-                                                      Kirigami.Theme.backgroundColor.g,
-                                                      Kirigami.Theme.backgroundColor.b, 0.9))
-                                    border.width: isHole ? 0 : root.highlightBorderWidth(isCurrent)
-                                    border.color: isCurrent
-                                        ? Kirigami.Theme.highlightColor
-                                        : Qt.rgba(Kirigami.Theme.textColor.r,
-                                                  Kirigami.Theme.textColor.g,
-                                                  Kirigami.Theme.textColor.b, 0.35)
+                    Column {
+                        width: parent.width
+                        y: -col.rowShown * col.height
+                        Behavior on y {
+                            NumberAnimation {
+                                duration: 220
+                                easing.type: Easing.OutCubic
+                            }
+                        }
 
-                                    Column {
-                                        id: iconRows
-                                        anchors.centerIn: parent
-                                        spacing: 2
-                                        visible: !!page.desk && Plasmoid.configuration.showIcons
+                        Repeater {
+                            model: Math.max(root.desktopRows, 1)
 
-                                        // Bust cache when the task model mutates
-                                        property int iconsRev: 0
-                                        property var info: {
-                                            iconRows.iconsRev;
-                                            allTasks.count;
-                                            root.currentId;
-                                            Plasmoid.configuration.showIcons;
-                                            Plasmoid.configuration.maxIcons;
-                                            return root.iconsInfoForDesk(page.desk);
-                                        }
-                                        readonly property var icons: info.icons || []
-                                        readonly property int overflow: Number(info.overflow) || 0
-                                        // +N shares the icon grid (last slot) — no extra row
-                                        readonly property int totalSlots: icons.length
-                                            + (overflow > 0 ? 1 : 0)
-                                        readonly property int cols: Math.max(
-                                            1, Math.floor((page.width - 6) / (compact.iconSize + 2)))
-                                        readonly property int rowCount: Math.max(
-                                            0, Math.ceil(totalSlots / cols))
+                            delegate: Rectangle {
+                                id: page
+                                property int rowIndex: index
+                                property var desk: root.desktopAt(col.colIndex, rowIndex)
+                                property bool isHole: !desk
+                                property bool isCurrent: desk && desk.id === root.currentId
 
-                                        Connections {
-                                            target: allTasks
-                                            function onDataChanged() { iconRows.iconsRev++; }
-                                            function onRowsInserted() { iconRows.iconsRev++; }
-                                            function onRowsRemoved() { iconRows.iconsRev++; }
-                                            function onModelReset() { iconRows.iconsRev++; }
-                                        }
+                                width: col.width
+                                height: col.height
+                                radius: 3
+                                opacity: isHole ? 0.25 : 1
+                                color: isHole
+                                    ? "transparent"
+                                    : (isCurrent
+                                        ? Qt.rgba(Kirigami.Theme.highlightColor.r,
+                                                  Kirigami.Theme.highlightColor.g,
+                                                  Kirigami.Theme.highlightColor.b,
+                                                  root.highlightFillOpacity())
+                                        : Qt.rgba(Kirigami.Theme.backgroundColor.r,
+                                                  Kirigami.Theme.backgroundColor.g,
+                                                  Kirigami.Theme.backgroundColor.b, 0.9))
+                                border.width: isHole ? 0 : root.highlightBorderWidth(isCurrent)
+                                border.color: isCurrent
+                                    ? Kirigami.Theme.highlightColor
+                                    : Qt.rgba(Kirigami.Theme.textColor.r,
+                                              Kirigami.Theme.textColor.g,
+                                              Kirigami.Theme.textColor.b, 0.35)
 
-                                        Repeater {
-                                            model: iconRows.rowCount
-                                            delegate: Row {
-                                                required property int index
-                                                anchors.horizontalCenter: parent.horizontalCenter
-                                                spacing: 2
+                                Column {
+                                    id: iconRows
+                                    anchors.centerIn: parent
+                                    spacing: 2
+                                    visible: !!page.desk && Plasmoid.configuration.showIcons
 
-                                                readonly property int rowStart: index * iconRows.cols
+                                    // Bust cache when the task model mutates
+                                    property int iconsRev: 0
+                                    property var info: {
+                                        iconRows.iconsRev;
+                                        allTasks.count;
+                                        root.currentId;
+                                        Plasmoid.configuration.showIcons;
+                                        Plasmoid.configuration.maxIcons;
+                                        return root.iconsInfoForDesk(page.desk);
+                                    }
+                                    readonly property var icons: info.icons || []
+                                    readonly property int overflow: Number(info.overflow) || 0
+                                    // +N shares the icon grid (last slot) — no extra row
+                                    readonly property int totalSlots: icons.length
+                                        + (overflow > 0 ? 1 : 0)
+                                    readonly property int cols: Math.max(
+                                        1, Math.floor((page.width - 6) / (compact.iconSize + 2)))
+                                    readonly property int rowCount: Math.max(
+                                        0, Math.ceil(totalSlots / cols))
 
-                                                Repeater {
-                                                    model: iconRows.cols
-                                                    delegate: Item {
-                                                        id: slotCell
-                                                        required property int index
-                                                        readonly property int slotIndex: parent.rowStart + index
-                                                        readonly property bool isOverflow: iconRows.overflow > 0
-                                                            && slotIndex === iconRows.icons.length
-                                                        readonly property bool isIcon: slotIndex < iconRows.icons.length
-                                                        width: compact.iconSize
-                                                        height: compact.iconSize
-                                                        visible: slotIndex < iconRows.totalSlots
+                                    Connections {
+                                        target: allTasks
+                                        function onDataChanged() { iconRows.iconsRev++; }
+                                        function onRowsInserted() { iconRows.iconsRev++; }
+                                        function onRowsRemoved() { iconRows.iconsRev++; }
+                                        function onModelReset() { iconRows.iconsRev++; }
+                                    }
 
-                                                        Kirigami.Icon {
-                                                            anchors.fill: parent
-                                                            visible: slotCell.isIcon
-                                                            source: slotCell.isIcon
-                                                                ? iconRows.icons[slotCell.slotIndex]
-                                                                : ""
-                                                        }
+                                    Repeater {
+                                        model: iconRows.rowCount
+                                        delegate: Row {
+                                            required property int index
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            spacing: 2
 
-                                                        Text {
-                                                            anchors.fill: parent
-                                                            visible: slotCell.isOverflow
-                                                            horizontalAlignment: Text.AlignHCenter
-                                                            verticalAlignment: Text.AlignVCenter
-                                                            text: "+" + iconRows.overflow
-                                                            color: Kirigami.Theme.textColor
-                                                            font.pixelSize: Math.max(
-                                                                7, Math.floor(compact.iconSize * 0.55))
-                                                            font.bold: true
-                                                            opacity: 0.85
-                                                        }
+                                            readonly property int rowStart: index * iconRows.cols
+
+                                            Repeater {
+                                                model: iconRows.cols
+                                                delegate: Item {
+                                                    id: slotCell
+                                                    required property int index
+                                                    readonly property int slotIndex: parent.rowStart + index
+                                                    readonly property bool isOverflow: iconRows.overflow > 0
+                                                        && slotIndex === iconRows.icons.length
+                                                    readonly property bool isIcon: slotIndex < iconRows.icons.length
+                                                    width: compact.iconSize
+                                                    height: compact.iconSize
+                                                    visible: slotIndex < iconRows.totalSlots
+
+                                                    Kirigami.Icon {
+                                                        anchors.fill: parent
+                                                        visible: slotCell.isIcon
+                                                        source: slotCell.isIcon
+                                                            ? iconRows.icons[slotCell.slotIndex]
+                                                            : ""
+                                                    }
+
+                                                    Text {
+                                                        anchors.fill: parent
+                                                        visible: slotCell.isOverflow
+                                                        horizontalAlignment: Text.AlignHCenter
+                                                        verticalAlignment: Text.AlignVCenter
+                                                        text: "+" + iconRows.overflow
+                                                        color: Kirigami.Theme.textColor
+                                                        font.pixelSize: Math.max(
+                                                            7, Math.floor(compact.iconSize * 0.55))
+                                                        font.bold: true
+                                                        opacity: 0.85
                                                     }
                                                 }
                                             }
                                         }
                                     }
+                                }
 
-                                    Text {
-                                        anchors.centerIn: parent
-                                        z: 2
-                                        visible: !!page.desk && Plasmoid.configuration.showNumbers
-                                        text: String(root.desktopNumber(page.desk))
-                                        color: Kirigami.Theme.textColor
-                                        font.bold: page.isCurrent
-                                        font.pixelSize: root.numberPixelSize(page.height)
-                                        style: Text.Outline
-                                        styleColor: Qt.rgba(Kirigami.Theme.backgroundColor.r,
-                                                            Kirigami.Theme.backgroundColor.g,
-                                                            Kirigami.Theme.backgroundColor.b, 0.85)
+                                Text {
+                                    anchors.centerIn: parent
+                                    z: 2
+                                    visible: !!page.desk && Plasmoid.configuration.showNumbers
+                                    text: String(root.desktopNumber(page.desk))
+                                    color: Kirigami.Theme.textColor
+                                    font.bold: page.isCurrent
+                                    font.pixelSize: root.numberPixelSize(page.height)
+                                    style: Text.Outline
+                                    styleColor: Qt.rgba(Kirigami.Theme.backgroundColor.r,
+                                                        Kirigami.Theme.backgroundColor.g,
+                                                        Kirigami.Theme.backgroundColor.b, 0.85)
+                                }
+
+                                Component.onDestruction: {
+                                    // A layout change can rebuild the cell under a resting pointer
+                                    if (page.desk && root.tipDeskId === String(page.desk.id)) {
+                                        root.tipDeskId = "";
                                     }
+                                }
 
-                                    Component.onDestruction: {
-                                        // A layout change can rebuild the cell under a resting pointer
-                                        if (page.desk && root.tipDeskId === String(page.desk.id)) {
+                                HoverHandler {
+                                    enabled: !!page.desk && Plasmoid.configuration.showDesktopTooltips
+                                    onHoveredChanged: {
+                                        if (hovered) {
+                                            root.tipDeskId = String(page.desk.id);
+                                        } else if (root.tipDeskId === String(page.desk ? page.desk.id : "")) {
                                             root.tipDeskId = "";
                                         }
                                     }
+                                }
 
-                                    HoverHandler {
-                                        enabled: !!page.desk && Plasmoid.configuration.showDesktopTooltips
-                                        onHoveredChanged: {
-                                            if (hovered) {
-                                                root.tipDeskId = String(page.desk.id);
-                                            } else if (root.tipDeskId === String(page.desk ? page.desk.id : "")) {
-                                                root.tipDeskId = "";
-                                            }
-                                        }
-                                    }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    z: 10
+                                    enabled: !!page.desk
+                                    cursorShape: page.desk ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    onClicked: root.activateDesktop(page.desk)
 
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        z: 10
-                                        enabled: !!page.desk
-                                        cursorShape: page.desk ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                        onClicked: root.activateDesktop(page.desk)
-
-                                        // Empty grid slots are not desktops; keep them out of the tree
-                                        Accessible.ignored: !page.desk
-                                        Accessible.role: Accessible.Button
-                                        Accessible.name: root.desktopLabel(page.desk)
-                                        Accessible.checkable: true
-                                        Accessible.checked: page.isCurrent
-                                        Accessible.onPressAction: root.activateDesktop(page.desk)
-                                    }
+                                    // Empty grid slots are not desktops; keep them out of the tree
+                                    Accessible.ignored: !page.desk
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: root.desktopLabel(page.desk)
+                                    Accessible.checkable: true
+                                    Accessible.checked: page.isCurrent
+                                    Accessible.onPressAction: root.activateDesktop(page.desk)
                                 }
                             }
                         }
