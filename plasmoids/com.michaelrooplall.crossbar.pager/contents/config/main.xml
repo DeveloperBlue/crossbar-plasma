@@ -35,7 +35,7 @@
       <default>1</default>
     </entry>
     <entry name="showDesktopTooltips" type="Bool">
-      <label>Show desktop name on hover</label>
+      <label>Show a tooltip on hover</label>
       <default>true</default>
     </entry>
     <entry name="tooltipContent" type="Int">
@@ -43,7 +43,7 @@
       <default>0</default>
     </entry>
     <entry name="scrollEnabled" type="Bool">
-      <label>Scroll wheel changes column desktop</label>
+      <label>Scrolling a column moves through its desktops</label>
       <default>true</default>
     </entry>
     <entry name="showFloorMarks" type="Bool">
@@ -55,7 +55,7 @@
       <default>0</default>
     </entry>
     <entry name="pollInterval" type="Int">
-      <label>KWin poll interval in milliseconds</label>
+      <label>How often the pager re-reads the column layout, in milliseconds</label>
       <default>700</default>
     </entry>
   </group>

@@ -268,6 +268,64 @@ PlasmoidItem {
         return { icons: all.slice(0, keep), overflow: all.length - keep };
     }
 
+    // Grid for n icon slots in at most maxCols x maxRows, with a hole for the number.
+    // The hole grows by a slot where needed to sit exactly in the middle; when that
+    // leaves too few slots it stays its size, just off-centre. Then fewest empty slots,
+    // then the flattest grid. `order` lists the free slots nearest the number first, so
+    // icons surround it evenly.
+    function iconGridLayout(n, maxCols, maxRows, blockCols, blockRows) {
+        var none = { cols: 0, rows: 0, blockCol: 0, blockRow: 0, blockCols: 0, blockRows: 0, order: [] };
+        if (n <= 0)
+            return none;
+        var best = null;
+        if (blockCols <= 0 || blockRows <= 0) {
+            var w = Math.min(maxCols, n);
+            best = { cols: w, rows: Math.min(maxRows, Math.ceil(n / w)), bc: 0, br: 0 };
+        } else {
+            for (var r = blockRows; r <= Math.max(blockRows, maxRows); ++r) {
+                for (var c = blockCols; c <= Math.max(blockCols, maxCols); ++c) {
+                    for (var centred = 0; centred < 2; ++centred) {
+                        var bc = blockCols + (centred ? (c - blockCols) % 2 : 0);
+                        var br = blockRows + (centred ? (r - blockRows) % 2 : 0);
+                        var free = c * r - bc * br;
+                        var score = free >= n ? [0, centred ? 0 : 1, free - n, r, c]
+                                              : [1, -free, centred ? 0 : 1, r, c];
+                        var better = !best;
+                        for (var i = 0; !better && i < score.length; ++i) {
+                            if (score[i] !== best.score[i]) {
+                                better = score[i] < best.score[i];
+                                break;
+                            }
+                        }
+                        if (better)
+                            best = { cols: c, rows: r, bc: bc, br: br, score: score };
+                    }
+                }
+            }
+        }
+        var g = { cols: best.cols, rows: best.rows,
+                  blockCol: Math.floor((best.cols - best.bc) / 2), blockRow: Math.floor((best.rows - best.br) / 2),
+                  blockCols: best.bc, blockRows: best.br, order: [] };
+        var cx = (g.cols - 1) / 2, cy = (g.rows - 1) / 2;
+        for (var y = 0; y < g.rows; ++y) {
+            for (var x = 0; x < g.cols; ++x) {
+                if (x >= g.blockCol && x < g.blockCol + g.blockCols
+                        && y >= g.blockRow && y < g.blockRow + g.blockRows)
+                    continue;
+                g.order.push([x, y]);
+            }
+        }
+        if (g.blockCols > 0) {
+            // Nearest first; on a tie, right of the number before left, top before bottom
+            g.order.sort(function (a, b) {
+                var da = Math.abs(a[0] - cx) + Math.abs(a[1] - cy);
+                var db = Math.abs(b[0] - cx) + Math.abs(b[1] - cy);
+                return da - db || b[0] - a[0] || a[1] - b[1];
+            });
+        }
+        return g;
+    }
+
     function numberPixelSize(pageHeight) {
         var mode = Number(Plasmoid.configuration.numberSize);
         if (mode === 0)
@@ -639,16 +697,17 @@ PlasmoidItem {
                                               Kirigami.Theme.textColor.g,
                                               Kirigami.Theme.textColor.b, 0.35)
 
-                                Column {
-                                    id: iconRows
-                                    anchors.centerIn: parent
-                                    spacing: 2
-                                    visible: !!page.desk && Plasmoid.configuration.showIcons
+                                // App icons on a grid of slots. A shown number takes a block of
+                                // slots in the middle, so the icons flow around it.
+                                Item {
+                                    id: iconGrid
+                                    anchors.fill: parent
+                                    visible: !!page.desk
 
                                     // Bust cache when the task model mutates
                                     property int iconsRev: 0
                                     property var info: {
-                                        iconRows.iconsRev;
+                                        iconGrid.iconsRev;
                                         allTasks.count;
                                         root.currentId;
                                         Plasmoid.configuration.showIcons;
@@ -657,82 +716,115 @@ PlasmoidItem {
                                     }
                                     readonly property var icons: info.icons || []
                                     readonly property int overflow: Number(info.overflow) || 0
-                                    // +N shares the icon grid (last slot) — no extra row
-                                    readonly property int totalSlots: icons.length
-                                        + (overflow > 0 ? 1 : 0)
-                                    readonly property int cols: Math.max(
-                                        1, Math.floor((page.width - 6) / (compact.iconSize + 2)))
-                                    readonly property int rowCount: Math.max(
-                                        0, Math.ceil(totalSlots / cols))
+                                    readonly property int wanted: icons.length + (overflow > 0 ? 1 : 0)
+
+                                    readonly property int pitch: compact.iconSize + 2
+                                    readonly property int railW: tickRail.visible
+                                        ? tickRail.width + tickRail.anchors.rightMargin : 0
+                                    readonly property int maxCols: Math.max(
+                                        1, Math.floor((page.width - 6 - railW + 2) / pitch))
+                                    readonly property int maxRows: Math.max(
+                                        1, Math.floor((page.height - 4 + 2) / pitch))
+                                    readonly property bool numberShown: Plasmoid.configuration.showNumbers
+                                    readonly property int blockCols: numberShown && wanted > 0
+                                        ? Math.min(maxCols, Math.ceil((numberMetrics.tightBoundingRect.width + 4) / pitch))
+                                        : 0
+                                    readonly property int blockRows: numberShown && wanted > 0
+                                        ? Math.min(maxRows, Math.ceil((numberMetrics.tightBoundingRect.height + 2) / pitch))
+                                        : 0
+                                    readonly property var grid: root.iconGridLayout(
+                                        wanted, maxCols, maxRows, blockCols, blockRows)
+                                    readonly property real gridX: Math.round(
+                                        (page.width - railW - (grid.cols * pitch - 2)) / 2)
+                                    readonly property real gridY: Math.round(
+                                        (page.height - (grid.rows * pitch - 2)) / 2)
+
+                                    // One entry per filled slot: an icon, or the +N count last
+                                    readonly property var slots: {
+                                        var out = [];
+                                        var order = grid.order;
+                                        var shown = icons.length;
+                                        var more = overflow;
+                                        if (wanted > order.length) {
+                                            shown = Math.max(0, order.length - 1);
+                                            more = icons.length + overflow - shown;
+                                        }
+                                        for (var k = 0; k < order.length; ++k) {
+                                            var at = { x: order[k][0] * pitch, y: order[k][1] * pitch };
+                                            if (k < shown)
+                                                out.push({ x: at.x, y: at.y, icon: icons[k], more: 0 });
+                                            else if (k === shown && more > 0)
+                                                out.push({ x: at.x, y: at.y, icon: "", more: more });
+                                        }
+                                        return out;
+                                    }
 
                                     Connections {
                                         target: allTasks
-                                        function onDataChanged() { iconRows.iconsRev++; }
-                                        function onRowsInserted() { iconRows.iconsRev++; }
-                                        function onRowsRemoved() { iconRows.iconsRev++; }
-                                        function onModelReset() { iconRows.iconsRev++; }
+                                        function onDataChanged() { iconGrid.iconsRev++; }
+                                        function onRowsInserted() { iconGrid.iconsRev++; }
+                                        function onRowsRemoved() { iconGrid.iconsRev++; }
+                                        function onModelReset() { iconGrid.iconsRev++; }
                                     }
 
                                     Repeater {
-                                        model: iconRows.rowCount
-                                        delegate: Row {
-                                            required property int index
-                                            anchors.horizontalCenter: parent.horizontalCenter
-                                            spacing: 2
+                                        model: Plasmoid.configuration.showIcons ? iconGrid.slots : []
+                                        delegate: Item {
+                                            required property var modelData
+                                            x: iconGrid.gridX + modelData.x
+                                            y: iconGrid.gridY + modelData.y
+                                            width: compact.iconSize
+                                            height: compact.iconSize
 
-                                            readonly property int rowStart: index * iconRows.cols
+                                            Kirigami.Icon {
+                                                anchors.fill: parent
+                                                visible: !parent.modelData.more
+                                                source: parent.modelData.icon
+                                            }
 
-                                            Repeater {
-                                                model: iconRows.cols
-                                                delegate: Item {
-                                                    id: slotCell
-                                                    required property int index
-                                                    readonly property int slotIndex: parent.rowStart + index
-                                                    readonly property bool isOverflow: iconRows.overflow > 0
-                                                        && slotIndex === iconRows.icons.length
-                                                    readonly property bool isIcon: slotIndex < iconRows.icons.length
-                                                    width: compact.iconSize
-                                                    height: compact.iconSize
-                                                    visible: slotIndex < iconRows.totalSlots
-
-                                                    Kirigami.Icon {
-                                                        anchors.fill: parent
-                                                        visible: slotCell.isIcon
-                                                        source: slotCell.isIcon
-                                                            ? iconRows.icons[slotCell.slotIndex]
-                                                            : ""
-                                                    }
-
-                                                    Text {
-                                                        anchors.fill: parent
-                                                        visible: slotCell.isOverflow
-                                                        horizontalAlignment: Text.AlignHCenter
-                                                        verticalAlignment: Text.AlignVCenter
-                                                        text: "+" + iconRows.overflow
-                                                        color: Kirigami.Theme.textColor
-                                                        font.pixelSize: Math.max(
-                                                            7, Math.floor(compact.iconSize * 0.55))
-                                                        font.bold: true
-                                                        opacity: 0.85
-                                                    }
-                                                }
+                                            Text {
+                                                anchors.fill: parent
+                                                visible: parent.modelData.more > 0
+                                                horizontalAlignment: Text.AlignHCenter
+                                                verticalAlignment: Text.AlignVCenter
+                                                text: "+" + parent.modelData.more
+                                                color: Kirigami.Theme.textColor
+                                                font.pixelSize: Math.max(
+                                                    7, Math.floor(compact.iconSize * 0.55))
+                                                font.bold: true
+                                                opacity: 0.85
                                             }
                                         }
                                     }
-                                }
 
-                                Text {
-                                    anchors.centerIn: parent
-                                    z: 2
-                                    visible: !!page.desk && Plasmoid.configuration.showNumbers
-                                    text: String(root.desktopNumber(page.desk))
-                                    color: Kirigami.Theme.textColor
-                                    font.bold: page.isCurrent
-                                    font.pixelSize: root.numberPixelSize(page.height)
-                                    style: Text.Outline
-                                    styleColor: Qt.rgba(Kirigami.Theme.backgroundColor.r,
-                                                        Kirigami.Theme.backgroundColor.g,
-                                                        Kirigami.Theme.backgroundColor.b, 0.85)
+                                    TextMetrics {
+                                        id: numberMetrics
+                                        font: numberText.font
+                                        text: numberText.text
+                                    }
+
+                                    Text {
+                                        id: numberText
+                                        z: 2
+                                        visible: iconGrid.numberShown
+                                        // Centred in its block of slots, or in the cell without icons
+                                        x: Math.round((iconGrid.grid.blockCols > 0
+                                            ? iconGrid.gridX + iconGrid.grid.blockCol * iconGrid.pitch
+                                              + (iconGrid.grid.blockCols * iconGrid.pitch - 2) / 2
+                                            : page.width / 2) - width / 2)
+                                        y: Math.round((iconGrid.grid.blockRows > 0
+                                            ? iconGrid.gridY + iconGrid.grid.blockRow * iconGrid.pitch
+                                              + (iconGrid.grid.blockRows * iconGrid.pitch - 2) / 2
+                                            : page.height / 2) - height / 2)
+                                        text: String(root.desktopNumber(page.desk))
+                                        color: Kirigami.Theme.textColor
+                                        font.bold: page.isCurrent
+                                        font.pixelSize: root.numberPixelSize(page.height)
+                                        style: Text.Outline
+                                        styleColor: Qt.rgba(Kirigami.Theme.backgroundColor.r,
+                                                            Kirigami.Theme.backgroundColor.g,
+                                                            Kirigami.Theme.backgroundColor.b, 0.85)
+                                    }
                                 }
 
                                 Component.onDestruction: {
