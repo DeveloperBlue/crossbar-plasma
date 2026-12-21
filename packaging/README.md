@@ -19,7 +19,7 @@ stays on the system.
 
 Tests and the 1-2-2-1 fixture: [`../docs/TESTING.md`](../docs/TESTING.md).
 
-Version string for packages: `VERSION` file (e.g. `0.1.0`), combined with
+Version string for packages: `VERSION` file (e.g. `1.0.0`), combined with
 KWin `PROJECT_VERSION` from CMakeLists.txt.
 
 GitHub Actions: see `../.github/workflows/`.

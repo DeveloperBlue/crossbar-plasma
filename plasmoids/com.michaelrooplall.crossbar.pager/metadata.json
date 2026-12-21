@@ -22,7 +22,7 @@
                 "Website": "https://invent.kde.org/plasma/kwin"
             }
         ],
-        "Version": "0.1.0",
+        "Version": "1.0.0",
         "Website": "https://github.com/DeveloperBlue/crossbar-plasma"
     },
     "X-Plasma-API": "declarativeappletscript",
