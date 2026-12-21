@@ -144,6 +144,10 @@ PAGER_META="/usr/share/plasma/plasmoids/$PAGER_ID/metadata.json"
 check "pager metadata resolves at $PAGER_META" test -f "$PAGER_META"
 check "pager Id is $PAGER_ID" \
   test "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["KPlugin"]["Id"])' "$PAGER_META")" = "$PAGER_ID"
+check "pager About page version is the package version" \
+  test "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["KPlugin"]["Version"])' "$PAGER_META")" = "$(tr -d ' \n' <"$PREFIX/share/crossbar/VERSION")"
+check "pager About page has a bug report link and authors" \
+  python3 -c 'import json,sys; k=json.load(open(sys.argv[1]))["KPlugin"]; sys.exit(0 if k.get("BugReportUrl") and k.get("Authors") and k.get("Copyright") else 1)' "$PAGER_META"
 
 # --------------------------------------------------------------------------
 stage "2. Installed compositor"

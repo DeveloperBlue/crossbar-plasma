@@ -3,16 +3,26 @@
     "KPlugin": {
         "Authors": [
             {
-                "Name": "Mike"
+                "Name": "Michael Rooplall",
+                "Email": "michaelrooplall@gmail.com",
+                "Website": "https://github.com/DeveloperBlue"
             }
         ],
+        "BugReportUrl": "https://github.com/DeveloperBlue/crossbar-plasma/issues",
         "Category": "Windows and Tasks",
-        "Description": "CrossBar pager: one-row virtual desktop strip; each column slides vertically to its remembered desktop",
-        "Icon": "user-desktop",
+        "Copyright": "© 2026 Michael Rooplall. CrossBar is a fork of KWin; © the KDE contributors.",
+        "Description": "Shows your CrossBar virtual desktops as columns, with the apps on each desktop. Click a desktop to switch to it, scroll to move up or down a column, and right-click to add or remove desktops. Needs the Plasma CrossBar session.",
+        "Icon": "preferences-desktop-virtual",
         "Id": "com.michaelrooplall.crossbar.pager",
         "License": "GPL-2.0-or-later",
         "Name": "CrossBar Pager",
-        "Version": "0.6.2",
+        "OtherContributors": [
+            {
+                "Name": "KWin and Plasma contributors (KDE)",
+                "Website": "https://invent.kde.org/plasma/kwin"
+            }
+        ],
+        "Version": "0.1.0",
         "Website": "https://github.com/DeveloperBlue/crossbar-plasma"
     },
     "X-Plasma-API": "declarativeappletscript",
