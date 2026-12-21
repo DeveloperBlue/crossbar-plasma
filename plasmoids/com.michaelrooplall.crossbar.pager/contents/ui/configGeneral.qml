@@ -19,6 +19,7 @@ KCM.SimpleKCM {
     property alias cfg_columnWidthMode: columnWidthMode.currentIndex
     property alias cfg_highlightStyle: highlightStyle.currentIndex
     property alias cfg_showDesktopTooltips: showDesktopTooltips.checked
+    property alias cfg_tooltipContent: tooltipContent.currentIndex
     property alias cfg_scrollEnabled: scrollEnabled.checked
     property alias cfg_showFloorMarks: showFloorMarks.checked
     property alias cfg_floorMarkStyle: floorMarkStyle.currentIndex
@@ -103,6 +104,13 @@ KCM.SimpleKCM {
             id: showDesktopTooltips
             Kirigami.FormData.label: i18n("Tooltips:")
             text: i18n("Show desktop name on hover")
+        }
+
+        QQC2.ComboBox {
+            id: tooltipContent
+            Kirigami.FormData.label: i18n("Tooltip shows:")
+            enabled: showDesktopTooltips.checked
+            model: [i18n("Number and name"), i18n("Name only"), i18n("Number only")]
         }
 
         QQC2.CheckBox {
