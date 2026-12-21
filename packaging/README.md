@@ -10,7 +10,7 @@ stays on the system.
 | `scripts/build-deb.sh` | install + `dpkg-deb` → `dist/*.deb` |
 | `scripts/test-package.sh` (+ `test-package-*.py`, `vnc-screenshot.py`) | the package test CI runs (see `docs/TESTING.md`); not shipped |
 | `../plasmoids/com.michaelrooplall.crossbar.pager/` | Bundled CrossBar Pager (in `.deb`) |
-| `icons/crossbar-pager.svg` | the pager's theme icon (installed to `/usr/share/icons/hicolor/scalable/apps/`) |
+| `icons/crossbar-pager.svg` | the pager's theme icon (installed to `/usr/share/icons/hicolor/scalable/apps/`); drawn by `icons/make-icon.py`, which is not shipped |
 | `bin/crossbar-session` | login session: runtime-dir drop-in, then Plasma (nothing persistent) |
 | `etc/crossbar-session.sh` | `/etc/xdg/plasma-workspace/env/`; applies env only when `CROSSBAR_SESSION=1` |
 | `bin/crossbar` | user command: `status`, `enable` / `disable` (advanced always-on mode), `--version` |
