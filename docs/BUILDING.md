@@ -111,10 +111,10 @@ from `plasma6.6/cb-X`, and that tag does not match `cb-*`, so it starts no
 workflow of its own.
 
 ```bash
-git tag -s plasma6.6/cb-0.1.0 plasma-6.6
-git tag -s cb-0.1.0 crossbar
-git push origin plasma6.6/cb-0.1.0
-git push origin cb-0.1.0
+git tag -s plasma6.6/cb-1.0.0 plasma-6.6
+git tag -s cb-1.0.0 crossbar
+git push origin plasma6.6/cb-1.0.0
+git push origin cb-1.0.0
 ```
 
 Distribution plans (PPA, COPR, rebasing onto new KWin releases) are in

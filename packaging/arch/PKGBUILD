@@ -1,7 +1,7 @@
 # Maintainer: CrossBar packagers
 # Parallel install under /opt/crossbar (does not conflict with kwin).
 pkgname=crossbar-plasma
-pkgver=0.1.0
+pkgver=1.0.0
 _kwinver=6.7.5
 pkgrel=1
 pkgdesc="Crossbar-style virtual desktops for KDE Plasma"
