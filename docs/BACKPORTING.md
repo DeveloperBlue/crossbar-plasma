@@ -15,8 +15,8 @@ versions. Written to be followed by a person or an agent.
 - Branches never merge into each other (that would drag in the other KWin
   version). Changes move by cherry-pick; KWin versions move by rebase.
 - LTS branches are named after the Plasma series they target:
-  `plasma-<major>.<minor>`. Release tags: `cb-X.Y.Z` on `crossbar`,
-  `plasma<major>.<minor>/cb-X.Y.Z` on an LTS branch (see
+  `plasma-<major>.<minor>`. Release tags: `crossbar-X.Y.Z` on `crossbar`,
+  `plasma<major>.<minor>/crossbar-X.Y.Z` on an LTS branch (see
   [BUILDING.md](BUILDING.md#cutting-a-release)).
 - Upstream is the `upstream` remote (GitHub mirror of `invent.kde.org/plasma/kwin`).
   The clone is shallow; fetch a tag explicitly before using it:
@@ -49,7 +49,7 @@ Never copy these from another branch; set them for the branch's KWin/Ubuntu:
   `plasma-6.6`, `PROJECT_DEP_VERSION` lowered to what Ubuntu ships (6.6.4).
 - `.github/workflows/ci.yml`: default `image`, `label`, `cache-key`.
 - `.github/workflows/release-ubuntu.yml`: only on `crossbar`; it builds every
-  row, using `lts-ref` / the `plasma<ver>/cb-*` tag for LTS rows.
+  row, using `lts-ref` / the `plasma<ver>/crossbar-*` tag for LTS rows.
 - `packaging/arch/PKGBUILD` (`_kwinver`, branch), the "Tuned for" line in
   `packaging/scripts/install-build-deps-ubuntu.sh`, the branch tables in
   `README.md`, `RELEASES.md` and this file.

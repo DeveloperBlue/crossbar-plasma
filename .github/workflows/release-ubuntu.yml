@@ -1,14 +1,14 @@
 name: Release (Ubuntu)
 
-# One release per cb-* tag, with one .deb per (Ubuntu, Plasma) row:
+# One release per crossbar-* tag, with one .deb per (Ubuntu, Plasma) row:
 #   Ubuntu 26.10 / Plasma 6.7      built from the tag itself (branch crossbar)
 #   Ubuntu 26.04 LTS / Plasma 6.6  built from tag plasma6.6/<tag> (branch plasma-6.6)
-# Push plasma6.6/<tag> before <tag>. It does not match cb-* so it starts nothing itself.
+# Push plasma6.6/<tag> before <tag>. It does not match crossbar-* so it starts nothing itself.
 
 on:
   push:
     tags:
-      - 'cb-*'
+      - 'crossbar-*'
   # Manual runs leave the tested .deb files as ci-deb-* artifacts; only tags publish a Release.
   workflow_dispatch:
     inputs:
