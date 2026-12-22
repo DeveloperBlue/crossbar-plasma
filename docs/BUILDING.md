@@ -38,7 +38,10 @@ sudo install -D -m 0644 packaging/sessions/plasma-crossbar.desktop -t /usr/share
 sudo install -D -m 0644 packaging/etc/crossbar-session.sh /etc/xdg/plasma-workspace/env/crossbar-session.sh
 ```
 
-Log out and pick **Plasma CrossBar (Wayland)**.
+Log out and pick **Plasma CrossBar (Wayland)**. This does not install the
+CrossBar Pager or its icon; run
+`plasmoids/com.michaelrooplall.crossbar.pager/install-user.sh` to add them to
+your profile.
 
 The package contains only what end users need: `build-deb.sh` runs
 [`trim-prefix.sh`](../packaging/scripts/trim-prefix.sh), which drops developer
@@ -78,8 +81,8 @@ The pager can be installed into your profile with
 | Package test | Installs the `.deb` in a clean container and tests the installed result: navigation, settings page, pager on a panel, session launcher |
 | By hand | Login screen, real session, two monitors, animation: once per Plasma series |
 
-Both run in CI. What each stage checks, how to run them locally, and what stays
-manual: [TESTING.md](TESTING.md).
+The build job and the package test run in CI. What each stage checks, how to
+run them locally, and what stays manual: [TESTING.md](TESTING.md).
 
 ## CI and releases
 
@@ -105,10 +108,15 @@ series upgrades, new LTS branches, and the known conflicts:
 
 ### Cutting a release
 
-Bump [`packaging/VERSION`](../packaging/VERSION) on both branches, then tag
-both. Push the 6.6 tag first: the release for `crossbar-X` builds the 6.6 package
-from `plasma6.6/crossbar-X`, and that tag does not match `crossbar-*`, so it starts no
-workflow of its own.
+On both branches, set the new version in
+[`packaging/VERSION`](../packaging/VERSION), `pkgver` in
+[`packaging/arch/PKGBUILD`](../packaging/arch/PKGBUILD) (leave `_kwinver` alone on
+`plasma-6.6`) and `X-KDE-PluginInfo-Version` in
+[`packaging/sessions/plasma-crossbar.desktop`](../packaging/sessions/plasma-crossbar.desktop).
+The package name, the `crossbar --version` output and the pager's About page all
+come from `packaging/VERSION`. Then tag both. Push the 6.6 tag first: the
+release for `crossbar-X` builds the 6.6 package from `plasma6.6/crossbar-X`, and
+that tag does not match `crossbar-*`, so it starts no workflow of its own.
 
 ```bash
 git tag -s plasma6.6/crossbar-1.0.0 plasma-6.6
@@ -119,5 +127,5 @@ git push origin crossbar-1.0.0
 
 Distribution plans (PPA, COPR, rebasing onto new KWin releases) are in
 [RELEASES.md](../RELEASES.md). CrossBar is a fork of
-[KDE KWin](https://invent.kde.org/plasma/kwin); for contributing to KWin itself
-see [CONTRIBUTING.md](../CONTRIBUTING.md).
+[KDE KWin](https://invent.kde.org/plasma/kwin); to contribute see
+[CONTRIBUTING.md](../CONTRIBUTING.md).
