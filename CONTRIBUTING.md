@@ -1,17 +1,20 @@
-# Contributing to KWin
+# Contributing to CrossBar
 
-## Chatting
+CrossBar is a fork of KWin. Bug reports, ideas and pull requests are welcome at
+the [issue tracker](https://github.com/DeveloperBlue/crossbar-plasma/issues).
+Include the output of `crossbar status` with bugs, and do not report CrossBar
+problems to KDE.
 
-Come on by and ask about anything you run into when hacking on KWin!
+- Build, test and release: [docs/BUILDING.md](docs/BUILDING.md) and
+  [docs/TESTING.md](docs/TESTING.md).
+- Branches (`crossbar`, `plasma-6.6`) and how changes move between them:
+  [docs/BACKPORTING.md](docs/BACKPORTING.md). Open pull requests against
+  `crossbar`; a change that also applies to Plasma 6.6 is cherry-picked there.
+- Changes to KWin itself that are not about CrossBar belong upstream, at
+  [KWin's repository](https://invent.kde.org/plasma/kwin) (chat: the
+  [Matrix room](https://matrix.to/#/#kwin:kde.org)).
 
-KWin's Matrix room on our instance is located here: https://matrix.to/#/#kwin:kde.org.
-You can grab an Matrix account at https://webchat.kde.org/ if you don't already have one from us or another provider.
-
-The Matrix room is bridged to `#kde-kwin` on Libera, allowing IRC users to access it.
-
-## What Needs Doing
-
-There's a large amount of bugs open for KWin on our [Bugzilla instance](https://bugs.kde.org/describecomponents.cgi?product=kwin).
+The rest of this page is KWin's own guide to its source, which also applies here.
 
 ## Where Stuff Is
 
@@ -67,12 +70,6 @@ elaborating on why we're doing thing.
 ```
 
 While this isn't a hard rule, it's appreciated for easy scanning of commits by their messages.
-
-## Contributing
-
-KWin uses KDE's GitLab instance for submitting code.
-
-You can read about the [KDE workflow here](https://community.kde.org/Infrastructure/GitLab).
 
 ## Running KWin From Source
 
