@@ -34,7 +34,8 @@ CrossBar is built on a fork of [KWin](https://invent.kde.org/plasma/kwin),
 Plasma's compositor.
 
 > **About this release:** CrossBar 1.0.0 was developed with supplemental AI
-> assistance and is daily driven by its maintainer. Report issues on the
+> assistance and is daily driven by its maintainer on Kubuntu 26.10 (Plasma 6.7).
+> Report issues on the
 > [issue tracker](https://github.com/DeveloperBlue/crossbar-plasma/issues).
 
 ## Install
