@@ -33,6 +33,10 @@ column, and up or down to move through the desktops in that column.
 CrossBar is built on a fork of [KWin](https://invent.kde.org/plasma/kwin),
 Plasma's compositor.
 
+> **About this release:** CrossBar 1.0.0 was developed with supplemental AI
+> assistance and is daily driven by its maintainer. Report issues on the
+> [issue tracker](https://github.com/DeveloperBlue/crossbar-plasma/issues).
+
 ## Install
 
 CrossBar is built for one Plasma version at a time. You can
