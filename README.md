@@ -7,7 +7,7 @@
 <p align="center">Crossbar-style virtual desktops for KDE Plasma.</p>
 
 <p align="center">
-  <a href="https://github.com/DeveloperBlue/crossbar-plasma/actions/workflows/release-ubuntu.yml"><img alt="Build and tests" src="https://img.shields.io/github/actions/workflow/status/DeveloperBlue/crossbar-plasma/release-ubuntu.yml?branch=crossbar&label=build%20%26%20tests"></a>
+  <a href="https://github.com/DeveloperBlue/crossbar-plasma/actions/workflows/build-ubuntu.yml"><img alt="Build and tests" src="https://img.shields.io/github/actions/workflow/status/DeveloperBlue/crossbar-plasma/build-ubuntu.yml?branch=crossbar&label=build%20%26%20tests"></a>
   <a href="https://github.com/DeveloperBlue/crossbar-plasma/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/DeveloperBlue/crossbar-plasma?sort=semver"></a>
   <img alt="Plasma 6.6 and 6.7" src="https://img.shields.io/badge/Plasma-6.6%20%7C%206.7-1d99f3">
   <a href="#license"><img alt="License: GPL-2.0-or-later" src="https://img.shields.io/badge/license-GPL--2.0--or--later-blue"></a>

@@ -7,7 +7,7 @@ versions. Written to be followed by a person or an agent.
 
 | Branch | Base | Ubuntu | Role |
 |---|---|---|---|
-| `crossbar` | upstream tag `v6.7.5` | 26.10 | Development. New work lands here first. Holds the release workflow. |
+| `crossbar` | upstream tag `v6.7.5` | 26.10 | Development. New work lands here first. Holds the build, publish and CI workflows. |
 | `plasma-6.6` | upstream tag `v6.6.7` | 26.04 LTS | LTS backport. Gets finished changes from `crossbar`. |
 
 - Every branch is **one upstream KWin release tag plus the CrossBar commits**
@@ -48,8 +48,10 @@ Never copy these from another branch; set them for the branch's KWin/Ubuntu:
 - `CMakeLists.txt`: `PROJECT_VERSION` (comes with the upstream tag) and, on
   `plasma-6.6`, `PROJECT_DEP_VERSION` lowered to what Ubuntu ships (6.6.4).
 - `.github/workflows/ci.yml`: default `image`, `label`, `cache-key`.
-- `.github/workflows/release-ubuntu.yml`: only on `crossbar`; it builds every
-  row, using `lts-ref` / the `plasma<ver>/crossbar-*` tag for LTS rows.
+- `.github/workflows/build-ubuntu.yml`: only on `crossbar`; it builds every
+  row, using `lts-ref` for the LTS row. `publish-release.yml` sits next to it
+  and publishes a successful build run using the `plasma<ver>/crossbar-*` tag
+  scheme.
 - `packaging/arch/PKGBUILD` (`_kwinver`, branch), the "Tuned for" line in
   `packaging/scripts/install-build-deps-ubuntu.sh`, the branch tables in
   `README.md`, `RELEASES.md` and this file.
@@ -108,11 +110,11 @@ because the `.deb` pins `Depends` to it.
 
 1. If the current series stays supported (an Ubuntu release still ships it),
    keep it: `git branch plasma-6.7 crossbar`, set its `ci.yml` defaults, add
-   its row to `release-ubuntu.yml`, push it.
+   its row to `build-ubuntu.yml`, push it.
 2. `git rebase --onto v6.8.0 v6.7.5 crossbar`. Expect conflicts in the KWin
    files above; upstream churn in `virtualdesktops.cpp` and `slide.cpp` is the
    usual cause. Keep upstream's new code and re-apply CrossBar's intent.
-3. Update `ci.yml` defaults and the `crossbar` row in `release-ubuntu.yml`,
+3. Update `ci.yml` defaults and the `crossbar` row in `build-ubuntu.yml`,
    plus the branch tables in the docs.
 4. Record new API differences under "Known KWin differences".
 
@@ -127,8 +129,9 @@ git checkout crossbar -- plasmoids packaging docs README.md RELEASES.md .github/
 # then set the per-branch items above, commit
 ```
 
-Then add the row to `release-ubuntu.yml` on `crossbar` (`lts-ref` input and the
-tag scheme), the CI `pull_request` branch list, and the branch tables.
+Then add the row to `build-ubuntu.yml` on `crossbar` (and its `lts-ref`/tag
+scheme in `publish-release.yml`), the CI `pull_request` branch list, and the
+branch tables.
 
 ## Verify every port
 
@@ -137,10 +140,10 @@ then builds and package-tests the `.deb`. Pushing does **not** start it; run it
 by hand after pushing both branches:
 
 ```bash
-gh workflow run release-ubuntu.yml -R <your-fork> --ref crossbar -f lts-ref=plasma-6.6
+gh workflow run build-ubuntu.yml -R <your-fork> --ref crossbar -f lts-ref=plasma-6.6
 ```
 
-Pass `-R` explicitly: `gh` defaults to the upstream KDE repo. A manual run builds
+Pass `-R` explicitly: `gh` defaults to the upstream KDE repo. A build run builds
 both rows and publishes nothing. A port is done when both rows pass; the manual
 checks in [TESTING.md](TESTING.md) follow once per Plasma series.
 
