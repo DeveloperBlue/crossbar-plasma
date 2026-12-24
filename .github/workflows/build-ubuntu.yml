@@ -1,0 +1,73 @@
+name: Build & test (Ubuntu)
+
+# Manual only. Builds every (Ubuntu, Plasma) row, runs the autotests and package
+# tests, and keeps the .deb files as ci-deb-* artifacts. Nothing is published
+# here: pre-test the artifacts, then run publish-release.yml with this run's ID.
+#   Ubuntu 26.10 / Plasma 6.7      built from the dispatched ref (branch crossbar)
+#   Ubuntu 26.04 LTS / Plasma 6.6  built from `lts-ref` (default: branch plasma-6.6)
+
+on:
+  workflow_dispatch:
+    inputs:
+      lts-ref:
+        description: Ref to build for Ubuntu 26.04 LTS / Plasma 6.6
+        type: string
+        default: plasma-6.6
+
+permissions:
+  contents: read
+
+jobs:
+  refs:
+    name: Record built refs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve refs
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LTS_REF: ${{ inputs.lts-ref }}
+        run: |
+          set -euo pipefail
+          lts_sha="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${LTS_REF}" --jq .sha)"
+          jq -n \
+            --arg crossbar_ref "$GITHUB_REF" \
+            --arg crossbar_sha "$GITHUB_SHA" \
+            --arg lts_ref "$LTS_REF" \
+            --arg lts_sha "$lts_sha" \
+            '{crossbar_ref: $crossbar_ref, crossbar_sha: $crossbar_sha,
+              lts_ref: $lts_ref, lts_sha: $lts_sha}' >ci-refs.json
+          mkdir -p ci-refs
+          mv ci-refs.json ci-refs/refs.json
+          cat ci-refs/refs.json
+
+      - name: Upload refs
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-refs
+          path: ci-refs
+          if-no-files-found: error
+          retention-days: 14
+
+  ci:
+    needs: refs
+    name: CI
+    strategy:
+      # Let both rows finish so one failure does not hide the other's result.
+      fail-fast: false
+      matrix:
+        include:
+          - label: Ubuntu 26.10 / Plasma 6.7
+            image: ubuntu:26.10
+            cache-key: ubuntu2610
+            ref: ${{ github.ref }}
+          - label: Ubuntu 26.04 LTS / Plasma 6.6
+            image: ubuntu:26.04
+            cache-key: ubuntu2604
+            ref: ${{ inputs.lts-ref }}
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ matrix.ref }}
+      image: ${{ matrix.image }}
+      label: ${{ matrix.label }}
+      cache-key: ${{ matrix.cache-key }}

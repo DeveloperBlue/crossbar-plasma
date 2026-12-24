@@ -1,0 +1,206 @@
+name: Publish release
+
+# Manual only. Publishes a GitHub Release from the artifacts and recorded
+# commits of a successful Build & test (Ubuntu) run, without rebuilding anything.
+# Pre-test the ci-deb-* artifacts from that run first, then dispatch this with
+# its run ID and release tag (e.g. crossbar-1.0.0).
+#
+# Tags created (or reused if already on the same commit):
+#   crossbar-1.0.0                      on the crossbar commit that was built
+#   plasma6.6/crossbar-1.0.0            on the LTS commit that was built
+
+on:
+  workflow_dispatch:
+    inputs:
+      run-id:
+        description: Run ID of the successful "Build & test (Ubuntu)" run
+        required: true
+        type: string
+      tag:
+        description: Release tag, e.g. crossbar-1.0.0
+        required: true
+        type: string
+      prerelease:
+        description: Mark the release as a pre-release
+        type: boolean
+        default: false
+
+concurrency:
+  group: publish-${{ inputs.tag }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    name: Publish ${{ inputs.tag }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate build run and download artifacts
+        id: meta
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run-id }}
+          TAG: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          case "$RUN_ID" in
+            ''|*[!0-9]*) echo "::error::run-id must be a number"; exit 1 ;;
+          esac
+          case "$TAG" in
+            crossbar-*) ;;
+            *) echo "::error::tag must start with crossbar-"; exit 1 ;;
+          esac
+          run="$(gh run view "$RUN_ID" -R "$REPO" --json workflowName,event,status,conclusion,url)"
+          workflow="$(jq -r .workflowName <<<"$run")"
+          event="$(jq -r .event <<<"$run")"
+          status="$(jq -r .status <<<"$run")"
+          conclusion="$(jq -r .conclusion <<<"$run")"
+          build_url="$(jq -r .url <<<"$run")"
+          if [[ "$workflow" != "Build & test (Ubuntu)" ]]; then
+            echo "::error::run $RUN_ID is from workflow '$workflow', not 'Build & test (Ubuntu)'"
+            exit 1
+          fi
+          if [[ "$event" != "workflow_dispatch" ]]; then
+            echo "::error::run $RUN_ID was not started manually (event: $event)"
+            exit 1
+          fi
+          if [[ "$status" != "completed" || "$conclusion" != "success" ]]; then
+            echo "::error::run $RUN_ID is not a successful completed run ($status/$conclusion)"
+            exit 1
+          fi
+          echo "Publishing from $build_url"
+
+          mkdir -p artifacts meta release-dist
+          gh run download "$RUN_ID" -R "$REPO" -p 'ci-deb-*' -D artifacts
+          gh run download "$RUN_ID" -R "$REPO" -n ci-refs -D meta
+          find artifacts -type f -name '*.deb' -exec cp -t release-dist {} +
+          debs="$(find release-dist -maxdepth 1 -type f -name '*.deb' | wc -l | tr -d ' ')"
+          if [[ "$debs" -lt 1 ]]; then
+            echo "::error::run $RUN_ID has no ci-deb-* .deb artifacts (expired?)"
+            exit 1
+          fi
+          ls -l release-dist
+
+          refs_file="$(find meta -name refs.json -print -quit)"
+          if [[ -z "$refs_file" ]]; then
+            echo "::error::run $RUN_ID has no ci-refs/refs.json"
+            exit 1
+          fi
+          cat "$refs_file"
+          crossbar_sha="$(jq -r .crossbar_sha "$refs_file")"
+          lts_ref="$(jq -r .lts_ref "$refs_file")"
+          lts_sha="$(jq -r .lts_sha "$refs_file")"
+          for value in "$crossbar_sha" "$lts_ref" "$lts_sha"; do
+            if [[ -z "$value" || "$value" == "null" ]]; then
+              echo "::error::refs.json is incomplete"
+              exit 1
+            fi
+          done
+          {
+            echo "build_url=$build_url"
+            echo "crossbar_sha=$crossbar_sha"
+            echo "lts_ref=$lts_ref"
+            echo "lts_sha=$lts_sha"
+          } >>"$GITHUB_OUTPUT"
+
+      - name: Create release tags
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          CROSSBAR_SHA: ${{ steps.meta.outputs.crossbar_sha }}
+          LTS_REF: ${{ steps.meta.outputs.lts_ref }}
+          LTS_SHA: ${{ steps.meta.outputs.lts_sha }}
+        run: |
+          set -euo pipefail
+          lts_tag="$(printf '%s' "$LTS_REF" | tr -d '-')/$TAG"
+          remote="https://github.com/${REPO}.git"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git_auth=(git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}")
+          work="$RUNNER_TEMP/tag-repo"
+          mkdir -p "$work"
+          cd "$work"
+          git init -q
+          git remote add origin "$remote"
+
+          tag_exists_at() {
+            local tag="$1" sha="$2" out direct peeled
+            out="$("${git_auth[@]}" ls-remote "$remote" \
+              "refs/tags/$tag" "refs/tags/$tag^{}")"
+            direct="$(awk -v ref="refs/tags/$tag" '$2 == ref { print $1 }' <<<"$out")"
+            peeled="$(awk -v ref="refs/tags/$tag^{}" '$2 == ref { print $1 }' <<<"$out")"
+            [[ -n "$direct" || -n "$peeled" ]] || return 1
+            if [[ "${peeled:-$direct}" != "$sha" ]]; then
+              echo "::error::tag $tag already exists at ${peeled:-$direct}, expected $sha"
+              exit 1
+            fi
+            return 0
+          }
+
+          push_tags=()
+          check_tag() {
+            local tag="$1" sha="$2"
+            if tag_exists_at "$tag" "$sha"; then
+              echo "tag $tag already at $sha"
+            else
+              git fetch -q --depth=1 origin "$sha"
+              git tag "$tag" "$sha"
+              push_tags+=("refs/tags/$tag")
+              echo "tag $tag -> $sha"
+            fi
+          }
+          check_tag "$TAG" "$CROSSBAR_SHA"
+          check_tag "$lts_tag" "$LTS_SHA"
+          if [[ ${#push_tags[@]} -gt 0 ]]; then
+            "${git_auth[@]}" push origin "${push_tags[@]}"
+          fi
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag }}
+          name: CrossBar ${{ inputs.tag }}
+          generate_release_notes: true
+          prerelease: ${{ inputs.prerelease }}
+          files: release-dist/*.deb
+          body: |
+            Pick the package for your Ubuntu release. A CrossBar build only runs on
+            the Plasma version it was built for.
+
+            | Ubuntu / Kubuntu | Plasma | Package |
+            |---|---|---|
+            | 26.04 LTS | 6.6 | `crossbar-plasma_*_ubuntu26.04_amd64.deb` |
+            | 26.10 | 6.7 | `crossbar-plasma_*_ubuntu26.10_amd64.deb` |
+
+            Install (example for 26.04 LTS):
+
+            ```bash
+            sudo apt install ./crossbar-plasma_*_ubuntu26.04_amd64.deb
+            ```
+
+            Then log out and pick **Plasma CrossBar (Wayland)** at the login screen.
+
+            Go back to stock KWin: log out and pick **Plasma (Wayland)**.
+            The CrossBar session writes nothing persistent.
+            Advanced (CrossBar in every login): `crossbar enable` / `crossbar disable`.
+
+            A fresh install behaves like a plain desktop grid with per-column
+            row memory. Build irregular columns in System Settings, Virtual Desktops.
+            Stock KWin ignores a saved CrossBar layout and re-flows the desktops
+            into a plain grid.
+
+            On Plasma 6.6 all monitors switch desktops together (6.6 has no
+            per-monitor virtual desktops).
+
+            Includes the CrossBar Pager plasmoid (add it to a panel if you want it).
+            Other distributions: see docs/BUILDING.md.
+
+            Built by [${{ steps.meta.outputs.build_url }}](${{ steps.meta.outputs.build_url }}).
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
