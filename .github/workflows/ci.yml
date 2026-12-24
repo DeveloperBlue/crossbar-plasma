@@ -112,11 +112,11 @@ jobs:
       - name: Upload .deb
         uses: actions/upload-artifact@v4
         with:
-          # release-ubuntu.yml publishes these files once the package test passes.
+          # download these to pre-test; publish-release.yml publishes them.
           name: ci-deb-${{ inputs.cache-key || 'ubuntu2610' }}
           path: dist/*.deb
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 14
 
       - name: Build autotests
         id: build-tests
