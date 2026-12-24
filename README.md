@@ -35,7 +35,7 @@ Plasma's compositor.
 
 > **About this project:** CrossBar 1.0.0 was developed with supplemental AI
 > assistance and is daily driven by its maintainer on Kubuntu 26.10 (Plasma 6.7).
-> Report issues for any CrossBar or Plasma version on the
+> Report issues for all CrossBar versions on the
 > [issue tracker](https://github.com/DeveloperBlue/crossbar-plasma/issues).
 
 ## Install
@@ -46,7 +46,7 @@ from the [`PKGBUILD`](packaging/arch/PKGBUILD)), and tested packages are
 available for:
 
 - Ubuntu / Kubuntu 26.04 LTS (Plasma 6.6)
-- Ubuntu / Kubuntu 26.10 (Plasma 6.7)
+- Ubuntu / Kubuntu 26.10 Interim (Plasma 6.7)
 
 Download the `.deb` for your release from
 [Releases](https://github.com/DeveloperBlue/crossbar-plasma/releases) and
@@ -54,7 +54,7 @@ install it:
 
 ```bash
 sudo apt install ./crossbar-plasma_*_ubuntu26.04_amd64.deb   # 26.04 LTS
-sudo apt install ./crossbar-plasma_*_ubuntu26.10_amd64.deb   # 26.10
+sudo apt install ./crossbar-plasma_*_ubuntu26.10_amd64.deb   # 26.10 Interim
 ```
 
 apt refuses the package for the other release, so picking the wrong one is
