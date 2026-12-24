@@ -55,7 +55,7 @@ Planned:
 - **Maintainer update pipeline:** watch upstream KWin tags and Ubuntu's `kwin`
   versions, rebase `crossbar`, resolve conflicts, build, package-test, and
   publish only on green. Until then, updates are manual: rebase, fix, build,
-  test, tag.
+  test, publish.
 
 If the project is abandoned, the rollback is to pick the stock session or
 remove the package. Document end of life when it happens.

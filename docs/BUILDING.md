@@ -88,16 +88,31 @@ run them locally, and what stays manual: [TESTING.md](TESTING.md).
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| [`ci.yml`](../.github/workflows/ci.yml) | manual, pull requests, called by release | Build, run the autotests, build the `.deb`, then install and test it in a fresh container (results and settings-page screenshots in the `package-test-*` artifact). Pull requests build on the branch's own Ubuntu release (`ubuntu:26.10` on `crossbar`, `ubuntu:26.04` on `plasma-6.6`) |
-| `release-ubuntu.yml` on `crossbar` | tag `crossbar-*`, manual | For each row (26.10 / Plasma 6.7 from `crossbar`, 26.04 LTS / Plasma 6.6 from `plasma-6.6`), runs CI (build, autotests, package test). Tags publish one GitHub Release with the exact `.deb` files the package test installed |
+| [`ci.yml`](../.github/workflows/ci.yml) | manual, pull requests, called by build | Build, run the autotests, build the `.deb`, then install and test it in a fresh container (results and settings-page screenshots in the `package-test-*` artifact). Pull requests build on the branch's own Ubuntu release (`ubuntu:26.10` on `crossbar`, `ubuntu:26.04` on `plasma-6.6`) |
+| [`build-ubuntu.yml`](../.github/workflows/build-ubuntu.yml) | manual | For each row (26.10 / Plasma 6.7 from `crossbar`, 26.04 LTS / Plasma 6.6 from `plasma-6.6`), runs CI (build, autotests, package test). Keeps the `.deb` files as `ci-deb-*` artifacts (14 days) and the exact commits in `ci-refs`; publishes nothing |
+| [`publish-release.yml`](../.github/workflows/publish-release.yml) | manual (build run ID + tag) | Publishes one GitHub Release from a successful `build-ubuntu.yml` run's artifacts, without rebuilding. Creates `crossbar-X.Y.Z` on the built `crossbar` commit and `plasma6.6/crossbar-X.Y.Z` on the built LTS commit |
 
-Neither workflow runs on a plain push (the KWin build is expensive). Start one
-with `gh workflow run release-ubuntu.yml -R <your-fork> --ref crossbar`.
+None of the workflows runs on a plain push or on a tag push (the KWin build is
+expensive). Start a build with:
 
-The release workflow lives on `crossbar` and builds both branches. Manual runs
-leave the tested `.deb` files as `ci-deb-*` artifacts without publishing; install
-those to try exactly what a release would ship. A manual run builds the 6.6 row from
-the `lts-ref` input (default: branch `plasma-6.6`).
+```bash
+gh workflow run build-ubuntu.yml -R <your-fork> --ref crossbar
+gh run watch <run-id> -R <your-fork>
+```
+
+`build-ubuntu.yml` lives on `crossbar` and builds both branches. Its 26.10 row
+builds the dispatched ref (`crossbar`); its 6.6 row builds the `lts-ref` input
+(default: branch `plasma-6.6`). Download the `ci-deb-*` artifacts to pre-test
+exactly what a release would ship. Once they pass, publish that same run:
+
+```bash
+gh workflow run publish-release.yml -R <your-fork> --ref crossbar \
+  -f run-id=<run-id> -f tag=crossbar-1.0.0
+```
+
+Publishing does not rebuild: it attaches the `.deb` files from that build run.
+Tags are lightweight and created by the workflow; signed tags already pushed on
+the same commits are reused. Pass `-f prerelease=true` to mark a pre-release.
 
 ### Branches
 
@@ -114,16 +129,11 @@ On both branches, set the new version in
 `plasma-6.6`) and `X-KDE-PluginInfo-Version` in
 [`packaging/sessions/plasma-crossbar.desktop`](../packaging/sessions/plasma-crossbar.desktop).
 The package name, the `crossbar --version` output and the pager's About page all
-come from `packaging/VERSION`. Then tag both. Push the 6.6 tag first: the
-release for `crossbar-X` builds the 6.6 package from `plasma6.6/crossbar-X`, and
-that tag does not match `crossbar-*`, so it starts no workflow of its own.
-
-```bash
-git tag -s plasma6.6/crossbar-1.0.0 plasma-6.6
-git tag -s crossbar-1.0.0 crossbar
-git push origin plasma6.6/crossbar-1.0.0
-git push origin crossbar-1.0.0
-```
+come from `packaging/VERSION`. Push both branches, run `build-ubuntu.yml` on
+`crossbar`, pre-test its `ci-deb-*` artifacts, then dispatch
+`publish-release.yml` with that run's ID and the tag `crossbar-1.0.0` (command
+above). No manual tagging is needed: the publish workflow creates both release
+tags on the exact commits the build run recorded.
 
 Distribution plans (PPA, COPR, rebasing onto new KWin releases) are in
 [RELEASES.md](../RELEASES.md). CrossBar is a fork of

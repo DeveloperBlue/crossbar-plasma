@@ -4,8 +4,9 @@ What CI checks on every run, how, and what still needs a person. Build and
 release steps are in [BUILDING.md](BUILDING.md).
 
 Both branches run the same tests: `crossbar` on Ubuntu 26.10 (Plasma 6.7) and
-`plasma-6.6` on Ubuntu 26.04 LTS (Plasma 6.6). The release workflow runs both
-and publishes the exact `.deb` files the package test installed.
+`plasma-6.6` on Ubuntu 26.04 LTS (Plasma 6.6). The build workflow runs both
+and keeps the exact `.deb` files the package test installed as artifacts for
+pre-testing; the publish workflow releases those same files.
 
 ## Fixture: 1-2-2-1
 
