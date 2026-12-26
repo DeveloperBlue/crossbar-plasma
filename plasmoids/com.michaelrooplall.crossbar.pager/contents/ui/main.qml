@@ -29,6 +29,7 @@ PlasmoidItem {
     // Connector name for this panel's screen (e.g. DP-1); set from compactRepresentation
     property string panelScreenName: ""
     property int desktopPulse: 0
+    property int tasksRev: 0
     readonly property int pageGap: 5
 
     // True when the running compositor is stock KWin (no CrossBar D-Bus API).
@@ -94,6 +95,14 @@ PlasmoidItem {
         groupMode: TaskManager.TasksModel.GroupApplications
         filterHidden: true
         sortMode: TaskManager.TasksModel.SortAlpha
+    }
+
+    Connections {
+        target: allTasks
+        function onDataChanged() { root.tasksRev++; }
+        function onRowsInserted() { root.tasksRev++; }
+        function onRowsRemoved() { root.tasksRev++; }
+        function onModelReset() { root.tasksRev++; }
     }
 
     // D-Bus values arrive wrapped; Number() and String() unwrap them.
@@ -240,12 +249,11 @@ PlasmoidItem {
         return false;
     }
 
-    // App icons on a desk
-    function iconsInfoForDesk(desk) {
-        var empty = { icons: [], overflow: 0 };
-        if (!desk || !Plasmoid.configuration.showIcons)
-            return empty;
+    // App icons on a desk, in task-model order
+    function taskIconsForDesk(desk) {
         var all = [];
+        if (!desk)
+            return all;
         var n = allTasks.count;
         var R = TaskManager.AbstractTasksModel;
         for (var i = 0; i < n; ++i) {
@@ -260,8 +268,40 @@ PlasmoidItem {
                 continue;
             all.push(allTasks.data(idx, Qt.DecorationRole));
         }
+        return all;
+    }
+
+    // App icons on a desk
+    function iconsInfoForDesk(desk) {
+        var empty = { icons: [], overflow: 0 };
+        if (!desk || !Plasmoid.configuration.showIcons)
+            return empty;
         // Every icon is returned; the cell shows as many as fit and a +N for the rest
-        return { icons: all, overflow: 0 };
+        return { icons: taskIconsForDesk(desk), overflow: 0 };
+    }
+
+    // Apps from the nearest desk outward, above (above=true) or below this cell
+    // in its column, cumulatively up to the configured cap.
+    function edgeIconsFor(column, row, above) {
+        var out = [];
+        if (!Plasmoid.configuration.showEdgeIcons
+                || column < 0 || column >= columnCount)
+            return out;
+        var limit = Math.floor(Number(Plasmoid.configuration.edgeIconLimit));
+        if (!isFinite(limit) || limit < 1)
+            limit = 6;
+        var step = above ? -1 : 1;
+        for (var r = row + step; r >= 0 && r < desktopRows; r += step) {
+            var desk = desktopAt(column, r);
+            if (!desk)
+                continue;
+            var icons = taskIconsForDesk(desk);
+            for (var i = 0; i < icons.length && out.length < limit; ++i)
+                out.push(icons[i]);
+            if (out.length >= limit)
+                break;
+        }
+        return out;
     }
 
     // Symmetric 2-row icon layout around the cell's vertical axis:
@@ -661,9 +701,41 @@ PlasmoidItem {
                             delegate: Rectangle {
                                 id: page
                                 property int rowIndex: index
-                                property var desk: root.desktopAt(col.colIndex, rowIndex)
+                                property int columnIndex: col.colIndex
+                                property var desk: root.desktopAt(columnIndex, rowIndex)
                                 property bool isHole: !desk
                                 property bool isCurrent: desk && desk.id === root.currentId
+
+                                readonly property int edgeGap: 2
+                                readonly property int edgeIconBase: Math.max(
+                                    6, Math.min(10, Math.floor(compact.iconSize * 0.8)))
+                                // Cumulative extra apps stacked above/below in this column
+                                readonly property var edgeIconsAbove: {
+                                    root.tasksRev;
+                                    allTasks.count;
+                                    root.desktopPulse;
+                                    root.desktopGrid;
+                                    Plasmoid.configuration.showEdgeIcons;
+                                    Plasmoid.configuration.edgeIconLimit;
+                                    return root.edgeIconsFor(page.columnIndex, page.rowIndex, true);
+                                }
+                                readonly property var edgeIconsBelow: {
+                                    root.tasksRev;
+                                    allTasks.count;
+                                    root.desktopPulse;
+                                    root.desktopGrid;
+                                    Plasmoid.configuration.showEdgeIcons;
+                                    Plasmoid.configuration.edgeIconLimit;
+                                    return root.edgeIconsFor(page.columnIndex, page.rowIndex, false);
+                                }
+
+                                function edgeIconSize(count) {
+                                    if (count <= 0)
+                                        return 0;
+                                    var fit = Math.floor(
+                                        (page.width - 4 - (count - 1) * edgeGap) / count);
+                                    return Math.max(4, Math.min(edgeIconBase, fit));
+                                }
 
                                 width: col.width
                                 height: col.height
@@ -694,9 +766,8 @@ PlasmoidItem {
                                     visible: !!page.desk
 
                                     // Bust cache when the task model mutates
-                                    property int iconsRev: 0
                                     property var info: {
-                                        iconGrid.iconsRev;
+                                        root.tasksRev;
                                         allTasks.count;
                                         root.currentId;
                                         Plasmoid.configuration.showIcons;
@@ -736,14 +807,6 @@ PlasmoidItem {
                                                 out.push({ x: pos[k].x, y: pos[k].y, icon: "", more: more });
                                         }
                                         return out;
-                                    }
-
-                                    Connections {
-                                        target: allTasks
-                                        function onDataChanged() { iconGrid.iconsRev++; }
-                                        function onRowsInserted() { iconGrid.iconsRev++; }
-                                        function onRowsRemoved() { iconGrid.iconsRev++; }
-                                        function onModelReset() { iconGrid.iconsRev++; }
                                     }
 
                                     Repeater {
@@ -789,6 +852,87 @@ PlasmoidItem {
                                         styleColor: Qt.rgba(Kirigami.Theme.backgroundColor.r,
                                                             Kirigami.Theme.backgroundColor.g,
                                                             Kirigami.Theme.backgroundColor.b, 0.85)
+                                    }
+                                }
+
+                                // Half-cut icons from the panels stacked above this cell
+                                Item {
+                                    id: topEdge
+                                    visible: !page.isHole && page.edgeIconsAbove.length > 0
+                                    z: 1
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.top: parent.top
+                                    anchors.leftMargin: 1
+                                    anchors.rightMargin: 1
+                                    readonly property int iconSize:
+                                        page.edgeIconSize(page.edgeIconsAbove.length)
+                                    height: Math.ceil(iconSize / 2)
+                                    clip: true
+
+                                    Row {
+                                        id: topEdgeRow
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        anchors.top: parent.top
+                                        spacing: page.edgeGap
+                                        readonly property int iconSize: topEdge.iconSize
+
+                                        Repeater {
+                                            model: page.edgeIconsAbove
+                                            delegate: Item {
+                                                required property var modelData
+                                                width: topEdgeRow.iconSize
+                                                height: width
+
+                                                Kirigami.Icon {
+                                                    width: parent.width
+                                                    height: parent.height
+                                                    // Show only the icon's lower half
+                                                    y: -parent.height / 2
+                                                    source: parent.modelData
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Half-cut icons from the panels stacked below this cell
+                                Item {
+                                    id: bottomEdge
+                                    visible: !page.isHole && page.edgeIconsBelow.length > 0
+                                    z: 1
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.bottom: parent.bottom
+                                    anchors.leftMargin: 1
+                                    anchors.rightMargin: 1
+                                    readonly property int iconSize:
+                                        page.edgeIconSize(page.edgeIconsBelow.length)
+                                    height: Math.ceil(iconSize / 2)
+                                    clip: true
+
+                                    Row {
+                                        id: bottomEdgeRow
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        anchors.top: parent.top
+                                        spacing: page.edgeGap
+                                        readonly property int iconSize: bottomEdge.iconSize
+
+                                        Repeater {
+                                            model: page.edgeIconsBelow
+                                            delegate: Item {
+                                                required property var modelData
+                                                width: bottomEdgeRow.iconSize
+                                                height: width
+
+                                                Kirigami.Icon {
+                                                    width: parent.width
+                                                    height: parent.height
+                                                    // Show only the icon's upper half
+                                                    source: parent.modelData
+                                                }
+                                            }
+                                        }
                                     }
                                 }
 

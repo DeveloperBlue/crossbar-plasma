@@ -15,6 +15,8 @@ KCM.SimpleKCM {
     property alias cfg_numberSize: numberSize.currentIndex
     property alias cfg_showIcons: showIcons.checked
     property alias cfg_iconSizeMode: iconSizeMode.currentIndex
+    property alias cfg_showEdgeIcons: showEdgeIcons.checked
+    property alias cfg_edgeIconLimit: edgeIconLimit.value
     property alias cfg_columnWidthMode: columnWidthMode.currentIndex
     property alias cfg_highlightStyle: highlightStyle.currentIndex
     property alias cfg_showDesktopTooltips: showDesktopTooltips.checked
@@ -55,6 +57,21 @@ KCM.SimpleKCM {
             Kirigami.FormData.label: i18n("Icon size:")
             enabled: showIcons.checked
             model: [i18n("Small"), i18n("Regular"), i18n("Large")]
+        }
+
+        QQC2.CheckBox {
+            id: showEdgeIcons
+            Kirigami.FormData.label: i18n("Edge icons:")
+            text: i18n("Show apps from panels above and below")
+        }
+
+        QQC2.SpinBox {
+            id: edgeIconLimit
+            Kirigami.FormData.label: i18n("Maximum per edge:")
+            enabled: showEdgeIcons.checked
+            from: 1
+            to: 20
+            editable: true
         }
 
         Item {
