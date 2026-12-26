@@ -30,6 +30,7 @@ PlasmoidItem {
     property string panelScreenName: ""
     property int desktopPulse: 0
     property int tasksRev: 0
+    property string lastStateKey: ""
     readonly property int pageGap: 5
 
     // True when the running compositor is stock KWin (no CrossBar D-Bus API).
@@ -99,7 +100,26 @@ PlasmoidItem {
 
     Connections {
         target: allTasks
-        function onDataChanged() { root.tasksRev++; }
+        function onDataChanged(topLeft, bottomRight, roles) {
+            // Ignore transient state roles (active/minimized/...) so icon
+            // transition animations are not rebuilt mid-flight.
+            if (!roles || roles.length === 0) {
+                root.tasksRev++;
+                return;
+            }
+            var R = TaskManager.AbstractTasksModel;
+            for (var i = 0; i < roles.length; ++i) {
+                var role = roles[i];
+                if (role === Qt.DecorationRole
+                        || role === R.VirtualDesktops
+                        || role === R.IsOnAllVirtualDesktops
+                        || role === R.IsLauncher
+                        || role === R.IsStartup) {
+                    root.tasksRev++;
+                    return;
+                }
+            }
+        }
         function onRowsInserted() { root.tasksRev++; }
         function onRowsRemoved() { root.tasksRev++; }
         function onModelReset() { root.tasksRev++; }
@@ -111,6 +131,16 @@ PlasmoidItem {
         for (var i = 0; list && i < list.length; ++i)
             out.push(Number(list[i]));
         return out;
+    }
+
+    function sameNumbers(a, b) {
+        if (a.length !== b.length)
+            return false;
+        for (var i = 0; i < a.length; ++i) {
+            if (Number(a[i]) !== Number(b[i]))
+                return false;
+        }
+        return true;
     }
 
     // Row-major grid of desktops, null for holes, laid out the way KWin does.
@@ -151,24 +181,39 @@ PlasmoidItem {
         // Stock KWin has no columnRows: not a CrossBar compositor.
         notCrossbarSession = props.columnRows === undefined;
         if (notCrossbarSession) {
-            columnRows = [];
-            columnHeights = [];
-            columnHomes = [];
-            desktopList = [];
-            desktopGrid = [];
+            lastStateKey = "";
+            if (columnRows.length || columnHeights.length || columnHomes.length
+                    || desktopList.length || desktopGrid.length) {
+                columnRows = [];
+                columnHeights = [];
+                columnHomes = [];
+                desktopList = [];
+                desktopGrid = [];
+            }
             return;
         }
-        columnRows = numbers(props.columnRows);
-        columnHeights = numbers(props.columnHeights);
-        columnHomes = numbers(props.columnHomes);
+        var newColumnRows = numbers(props.columnRows);
+        var newColumnHeights = numbers(props.columnHeights);
+        var newColumnHomes = numbers(props.columnHomes);
         var desks = [];
         for (var i = 0; props.desktops && i < props.desktops.length; ++i) {
             var d = props.desktops[i];
             desks.push({ position: Number(d[0]), id: String(d[1]), name: String(d[2]) });
         }
-        desktopList = desks;
-        desktopGrid = buildGrid(desks, Number(props.rows), columnHeights, columnHomes);
-        desktopRows = desktopGrid.length;
+        var grid = buildGrid(desks, Number(props.rows), newColumnHeights, newColumnHomes);
+        // Keep desktopGrid stable across ordinary row switches so icon models
+        // are not rebuilt (which would cut short their transition animations).
+        var gridKey = JSON.stringify([newColumnHeights, newColumnHomes, desks, grid]);
+        if (gridKey !== lastStateKey) {
+            lastStateKey = gridKey;
+            columnHeights = newColumnHeights;
+            columnHomes = newColumnHomes;
+            desktopList = desks;
+            desktopGrid = grid;
+            desktopRows = grid.length;
+        }
+        if (!sameNumbers(columnRows, newColumnRows))
+            columnRows = newColumnRows;
         desktopPulse++;
     }
 
@@ -249,11 +294,12 @@ PlasmoidItem {
         return false;
     }
 
-    // App icons on a desk, in task-model order
-    function taskIconsForDesk(desk) {
-        var all = [];
+    // App task entries on a desk, in task-model order. The key identifies the
+    // same app on the same desk across role changes (main <-> edge).
+    function taskEntriesForDesk(desk) {
+        var out = [];
         if (!desk)
-            return all;
+            return out;
         var n = allTasks.count;
         var R = TaskManager.AbstractTasksModel;
         for (var i = 0; i < n; ++i) {
@@ -266,24 +312,18 @@ PlasmoidItem {
                                allTasks.data(idx, R.IsOnAllVirtualDesktops) === true,
                                desk))
                 continue;
-            all.push(allTasks.data(idx, Qt.DecorationRole));
+            out.push({
+                key: String(desk.id) + "|" + i,
+                icon: allTasks.data(idx, Qt.DecorationRole)
+            });
         }
-        return all;
+        return out;
     }
 
-    // App icons on a desk
-    function iconsInfoForDesk(desk) {
-        var empty = { icons: [], overflow: 0 };
-        if (!desk || !Plasmoid.configuration.showIcons)
-            return empty;
-        // Every icon is returned; the cell shows as many as fit and a +N for the rest
-        return { icons: taskIconsForDesk(desk), overflow: 0 };
-    }
-
-    // Apps from the nearest desk outward, above (above=true) or below this cell
-    // in its column, up to the configured cap. Immediate mode uses only the
-    // adjacent desk; cumulative mode keeps walking outward.
-    function edgeIconsFor(column, row, above) {
+    // Edge app entries from the nearest desk outward, above (above=true) or
+    // below this desk in its column, up to the configured cap. Immediate mode
+    // uses only the adjacent desk; cumulative mode keeps walking outward.
+    function edgeEntriesFor(column, row, above) {
         var out = [];
         if (!Plasmoid.configuration.showEdgeIcons
                 || column < 0 || column >= columnCount)
@@ -297,13 +337,86 @@ PlasmoidItem {
             var desk = desktopAt(column, r);
             if (!desk)
                 continue;
-            var icons = taskIconsForDesk(desk);
-            for (var i = 0; i < icons.length && out.length < limit; ++i)
-                out.push(icons[i]);
+            var entries = taskEntriesForDesk(desk);
+            for (var i = 0; i < entries.length && out.length < limit; ++i)
+                out.push(entries[i]);
             if (immediateOnly || out.length >= limit)
                 break;
         }
         return out;
+    }
+
+    // Layout of all icons in one column for the currently visible desk row:
+    // main icons in the centre and half-hidden icons on the top/bottom edges.
+    // Returns { slots: { key: { x, y, size, opacity } }, more: ... | null }.
+    function visibleIconLayout(column, row, width, height, iconSize) {
+        var slots = {};
+        var more = null;
+        if (column < 0 || column >= columnCount)
+            return { slots: slots, more: more };
+
+        var iconGap = 2;
+        var pitch = iconSize + iconGap;
+        var perCol = Math.min(2, Math.max(1, Math.floor((height - 2 + iconGap) / pitch)));
+        var maxCols = Math.max(1, Math.floor((width - 4 + iconGap) / pitch));
+        var capacity = perCol * maxCols;
+        var mainDesk = desktopAt(column, row);
+        if (mainDesk) {
+            var mainEntries = taskEntriesForDesk(mainDesk);
+            var wanted = mainEntries.length;
+            var shown = wanted;
+            var moreCount = 0;
+            var total = wanted;
+            if (wanted > capacity) {
+                total = capacity;
+                shown = Math.max(0, capacity - 1);
+                moreCount = wanted - shown;
+            }
+            var pos = iconSlotPositions(
+                total, width, height, iconSize, iconGap,
+                Plasmoid.configuration.showNumbers);
+            for (var k = 0; k < shown && k < pos.length; ++k) {
+                slots[mainEntries[k].key] = {
+                    x: pos[k].x,
+                    y: pos[k].y,
+                    size: iconSize,
+                    opacity: Plasmoid.configuration.showIcons ? 1 : 0
+                };
+            }
+            if (moreCount > 0 && shown < pos.length) {
+                more = {
+                    x: pos[shown].x,
+                    y: pos[shown].y,
+                    size: iconSize,
+                    text: "+" + moreCount
+                };
+            }
+        }
+
+        var edgeGap = 2;
+        var edgeBase = Math.max(6, Math.min(10, Math.floor(iconSize * 0.8)));
+        function addEdge(entries, above) {
+            var count = entries.length;
+            if (count <= 0 || !Plasmoid.configuration.showEdgeIcons)
+                return;
+            var fit = Math.floor(
+                (width - 4 - (count - 1) * edgeGap) / count);
+            var size = Math.max(4, Math.min(edgeBase, fit));
+            var totalW = count * size + (count - 1) * edgeGap;
+            var startX = width / 2 - totalW / 2;
+            var y = above ? -size / 2 : height - size / 2;
+            for (var i = 0; i < count; ++i) {
+                slots[entries[i].key] = {
+                    x: Math.round(startX + i * (size + edgeGap)),
+                    y: y,
+                    size: size,
+                    opacity: 1
+                };
+            }
+        }
+        addEdge(edgeEntriesFor(column, row, true), true);
+        addEdge(edgeEntriesFor(column, row, false), false);
+        return { slots: slots, more: more };
     }
 
     // Symmetric 2-row icon layout around the cell's vertical axis:
@@ -622,6 +735,46 @@ PlasmoidItem {
                         return 0;
                     }
 
+                    // Every app on every desk in this column gets one stable item.
+                    // When rowShown changes its slot moves between main and edge,
+                    // so the same icon can animate across the role change.
+                    readonly property var iconEntries: {
+                        root.tasksRev;
+                        allTasks.count;
+                        root.desktopGrid;
+                        var out = [];
+                        for (var r = 0; r < root.desktopRows; ++r) {
+                            var desk = root.desktopAt(colIndex, r);
+                            if (!desk)
+                                continue;
+                            var entries = root.taskEntriesForDesk(desk);
+                            for (var j = 0; j < entries.length; ++j) {
+                                out.push({
+                                    key: entries[j].key,
+                                    icon: entries[j].icon,
+                                    row: r
+                                });
+                            }
+                        }
+                        return out;
+                    }
+
+                    readonly property var visibleLayout: {
+                        root.tasksRev;
+                        allTasks.count;
+                        root.desktopGrid;
+                        Plasmoid.configuration.showIcons;
+                        Plasmoid.configuration.showEdgeIcons;
+                        Plasmoid.configuration.edgeIconLimit;
+                        Plasmoid.configuration.edgeIconMode;
+                        Plasmoid.configuration.showNumbers;
+                        compact.iconSize;
+                        col.width;
+                        col.height;
+                        return root.visibleIconLayout(
+                            colIndex, rowShown, col.width, col.height, compact.iconSize);
+                    }
+
                     width: compact.colW
                     height: parent.height
                     clip: true
@@ -708,39 +861,6 @@ PlasmoidItem {
                                 property bool isHole: !desk
                                 property bool isCurrent: desk && desk.id === root.currentId
 
-                                readonly property int edgeGap: 2
-                                readonly property int edgeIconBase: Math.max(
-                                    6, Math.min(10, Math.floor(compact.iconSize * 0.8)))
-                                // Cumulative extra apps stacked above/below in this column
-                                readonly property var edgeIconsAbove: {
-                                    root.tasksRev;
-                                    allTasks.count;
-                                    root.desktopPulse;
-                                    root.desktopGrid;
-                                    Plasmoid.configuration.showEdgeIcons;
-                                    Plasmoid.configuration.edgeIconLimit;
-                                    Plasmoid.configuration.edgeIconMode;
-                                    return root.edgeIconsFor(page.columnIndex, page.rowIndex, true);
-                                }
-                                readonly property var edgeIconsBelow: {
-                                    root.tasksRev;
-                                    allTasks.count;
-                                    root.desktopPulse;
-                                    root.desktopGrid;
-                                    Plasmoid.configuration.showEdgeIcons;
-                                    Plasmoid.configuration.edgeIconLimit;
-                                    Plasmoid.configuration.edgeIconMode;
-                                    return root.edgeIconsFor(page.columnIndex, page.rowIndex, false);
-                                }
-
-                                function edgeIconSize(count) {
-                                    if (count <= 0)
-                                        return 0;
-                                    var fit = Math.floor(
-                                        (page.width - 4 - (count - 1) * edgeGap) / count);
-                                    return Math.max(4, Math.min(edgeIconBase, fit));
-                                }
-
                                 width: col.width
                                 height: col.height
                                 radius: 3
@@ -761,184 +881,6 @@ PlasmoidItem {
                                     : Qt.rgba(Kirigami.Theme.textColor.r,
                                               Kirigami.Theme.textColor.g,
                                               Kirigami.Theme.textColor.b, 0.35)
-
-                                // App icons arranged symmetrically in up to 2 rows around the
-                                // cell's vertical axis; the number stays dead-centre on top.
-                                Item {
-                                    id: iconGrid
-                                    anchors.fill: parent
-                                    visible: !!page.desk
-
-                                    // Bust cache when the task model mutates
-                                    property var info: {
-                                        root.tasksRev;
-                                        allTasks.count;
-                                        root.currentId;
-                                        Plasmoid.configuration.showIcons;
-                                        return root.iconsInfoForDesk(page.desk);
-                                    }
-                                    readonly property var icons: info.icons || []
-                                    readonly property int overflow: Number(info.overflow) || 0
-                                    readonly property int wanted: icons.length + (overflow > 0 ? 1 : 0)
-
-                                    readonly property int iconGap: 2
-                                    readonly property int pitch: compact.iconSize + iconGap
-                                    readonly property int perCol: Math.min(
-                                        2, Math.max(1, Math.floor((page.height - 2 + iconGap) / pitch)))
-                                    readonly property int maxCols: Math.max(
-                                        1, Math.floor((page.width - 4 + iconGap) / pitch))
-                                    readonly property int capacity: perCol * maxCols
-                                    readonly property bool numberShown: Plasmoid.configuration.showNumbers
-
-                                    // One entry per filled slot: an icon, or the +N count last
-                                    readonly property var slots: {
-                                        var out = [];
-                                        var total = wanted;
-                                        var shown = icons.length;
-                                        var more = overflow;
-                                        if (wanted > capacity) {
-                                            total = capacity;
-                                            shown = Math.max(0, capacity - 1);
-                                            more = icons.length + overflow - shown;
-                                        }
-                                        var pos = root.iconSlotPositions(
-                                            total, page.width, page.height,
-                                            compact.iconSize, iconGap, numberShown);
-                                        for (var k = 0; k < pos.length; ++k) {
-                                            if (k < shown)
-                                                out.push({ x: pos[k].x, y: pos[k].y, icon: icons[k], more: 0 });
-                                            else if (k === shown && more > 0)
-                                                out.push({ x: pos[k].x, y: pos[k].y, icon: "", more: more });
-                                        }
-                                        return out;
-                                    }
-
-                                    Repeater {
-                                        model: Plasmoid.configuration.showIcons ? iconGrid.slots : []
-                                        delegate: Item {
-                                            required property var modelData
-                                            x: modelData.x
-                                            y: modelData.y
-                                            width: compact.iconSize
-                                            height: compact.iconSize
-
-                                            Kirigami.Icon {
-                                                anchors.fill: parent
-                                                visible: !parent.modelData.more
-                                                source: parent.modelData.icon
-                                            }
-
-                                            Text {
-                                                anchors.fill: parent
-                                                visible: parent.modelData.more > 0
-                                                horizontalAlignment: Text.AlignHCenter
-                                                verticalAlignment: Text.AlignVCenter
-                                                text: "+" + parent.modelData.more
-                                                color: Kirigami.Theme.textColor
-                                                font.pixelSize: Math.max(
-                                                    7, Math.floor(compact.iconSize * 0.55))
-                                                font.bold: true
-                                                opacity: 0.85
-                                            }
-                                        }
-                                    }
-
-                                    Text {
-                                        id: numberText
-                                        anchors.centerIn: parent
-                                        z: 2
-                                        visible: iconGrid.numberShown
-                                        text: String(root.desktopNumber(page.desk))
-                                        color: Kirigami.Theme.textColor
-                                        font.bold: page.isCurrent
-                                        font.pixelSize: root.numberPixelSize(page.height)
-                                        style: Text.Outline
-                                        styleColor: Qt.rgba(Kirigami.Theme.backgroundColor.r,
-                                                            Kirigami.Theme.backgroundColor.g,
-                                                            Kirigami.Theme.backgroundColor.b, 0.85)
-                                    }
-                                }
-
-                                // Half-cut icons from the panels stacked above this cell
-                                Item {
-                                    id: topEdge
-                                    visible: !page.isHole && page.edgeIconsAbove.length > 0
-                                    z: 1
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    anchors.top: parent.top
-                                    anchors.leftMargin: 1
-                                    anchors.rightMargin: 1
-                                    readonly property int iconSize:
-                                        page.edgeIconSize(page.edgeIconsAbove.length)
-                                    height: Math.ceil(iconSize / 2)
-                                    clip: true
-
-                                    Row {
-                                        id: topEdgeRow
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        anchors.top: parent.top
-                                        spacing: page.edgeGap
-                                        readonly property int iconSize: topEdge.iconSize
-
-                                        Repeater {
-                                            model: page.edgeIconsAbove
-                                            delegate: Item {
-                                                required property var modelData
-                                                width: topEdgeRow.iconSize
-                                                height: width
-
-                                                Kirigami.Icon {
-                                                    width: parent.width
-                                                    height: parent.height
-                                                    // Show only the icon's lower half
-                                                    y: -parent.height / 2
-                                                    source: parent.modelData
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                // Half-cut icons from the panels stacked below this cell
-                                Item {
-                                    id: bottomEdge
-                                    visible: !page.isHole && page.edgeIconsBelow.length > 0
-                                    z: 1
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    anchors.bottom: parent.bottom
-                                    anchors.leftMargin: 1
-                                    anchors.rightMargin: 1
-                                    readonly property int iconSize:
-                                        page.edgeIconSize(page.edgeIconsBelow.length)
-                                    height: Math.ceil(iconSize / 2)
-                                    clip: true
-
-                                    Row {
-                                        id: bottomEdgeRow
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        anchors.top: parent.top
-                                        spacing: page.edgeGap
-                                        readonly property int iconSize: bottomEdge.iconSize
-
-                                        Repeater {
-                                            model: page.edgeIconsBelow
-                                            delegate: Item {
-                                                required property var modelData
-                                                width: bottomEdgeRow.iconSize
-                                                height: width
-
-                                                Kirigami.Icon {
-                                                    width: parent.width
-                                                    height: parent.height
-                                                    // Show only the icon's upper half
-                                                    source: parent.modelData
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
 
                                 Component.onDestruction: {
                                     // A layout change can rebuild the cell under a resting pointer
@@ -974,6 +916,117 @@ PlasmoidItem {
                                     Accessible.onPressAction: root.activateDesktop(page.desk)
                                 }
                             }
+                        }
+                    }
+
+                    // Animated icon layer. Main icons sit in the centre while
+                    // edge icons are clipped by the panel bounds; switching
+                    // desks moves the same app item between the two roles.
+                    Item {
+                        id: iconOverlay
+                        anchors.fill: parent
+                        z: 5
+                        clip: true
+
+                        Repeater {
+                            model: col.iconEntries
+                            delegate: Item {
+                                id: iconItem
+                                required property var modelData
+                                readonly property var slot:
+                                    (col.visibleLayout && col.visibleLayout.slots
+                                        && col.visibleLayout.slots[modelData.key]) || null
+                                readonly property int fallbackSize: compact.iconSize
+                                readonly property bool hiddenAbove:
+                                    modelData.row < col.rowShown
+
+                                x: slot ? slot.x
+                                    : Math.round(col.width / 2 - fallbackSize / 2)
+                                y: slot ? slot.y
+                                    : (hiddenAbove ? -fallbackSize / 2
+                                                   : col.height - fallbackSize / 2)
+                                width: slot ? slot.size : fallbackSize
+                                height: width
+                                opacity: slot ? slot.opacity : 0
+                                z: slot ? 1 : 0
+
+                                Behavior on x {
+                                    NumberAnimation {
+                                        duration: 280
+                                        easing.type: Easing.InOutCubic
+                                    }
+                                }
+                                Behavior on y {
+                                    NumberAnimation {
+                                        duration: 280
+                                        easing.type: Easing.InOutCubic
+                                    }
+                                }
+                                Behavior on width {
+                                    NumberAnimation {
+                                        duration: 280
+                                        easing.type: Easing.InOutCubic
+                                    }
+                                }
+                                Behavior on opacity {
+                                    NumberAnimation {
+                                        duration: 200
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
+
+                                Kirigami.Icon {
+                                    anchors.fill: parent
+                                    source: iconItem.modelData.icon
+                                }
+                            }
+                        }
+
+                        // Overflow count for the visible desk's main icons
+                        Text {
+                            readonly property var more:
+                                col.visibleLayout ? col.visibleLayout.more : null
+                            visible: !!more
+                            x: more ? more.x : 0
+                            y: more ? more.y : 0
+                            width: more ? more.size : 0
+                            height: width
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            text: more ? more.text : ""
+                            color: Kirigami.Theme.textColor
+                            font.pixelSize: Math.max(
+                                7, Math.floor(compact.iconSize * 0.55))
+                            font.bold: true
+                            opacity: 0.85
+
+                            Behavior on x {
+                                NumberAnimation {
+                                    duration: 280
+                                    easing.type: Easing.InOutCubic
+                                }
+                            }
+                            Behavior on y {
+                                NumberAnimation {
+                                    duration: 280
+                                    easing.type: Easing.InOutCubic
+                                }
+                            }
+                        }
+
+                        Text {
+                            id: numberText
+                            anchors.centerIn: parent
+                            z: 2
+                            visible: !!col.shownDesk && Plasmoid.configuration.showNumbers
+                            text: String(root.desktopNumber(col.shownDesk))
+                            color: Kirigami.Theme.textColor
+                            font.bold: !!col.shownDesk && col.shownDesk.id === root.currentId
+                            font.pixelSize: root.numberPixelSize(col.height)
+                            style: Text.Outline
+                            styleColor: Qt.rgba(Kirigami.Theme.backgroundColor.r,
+                                                Kirigami.Theme.backgroundColor.g,
+                                                Kirigami.Theme.backgroundColor.b, 0.85)
                         }
                     }
                 }
