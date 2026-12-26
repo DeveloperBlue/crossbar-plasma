@@ -32,6 +32,8 @@ PlasmoidItem {
     property int tasksRev: 0
     property string lastStateKey: ""
     readonly property int pageGap: 5
+    // Fixed edge icon size, independent of the main "Icon size" setting
+    readonly property int edgeIconSize: 8
 
     // True when the running compositor is stock KWin (no CrossBar D-Bus API).
     property bool notCrossbarSession: false
@@ -347,7 +349,7 @@ PlasmoidItem {
     }
 
     // Layout of all icons in one column for the currently visible desk row:
-    // main icons in the centre and half-hidden icons on the top/bottom edges.
+    // main icons in the centre and partially hidden icons on the top/bottom edges.
     // Returns { slots: { key: { x, y, size, opacity } }, more: ... | null }.
     function visibleIconLayout(column, row, width, height, iconSize) {
         var slots = {};
@@ -394,7 +396,7 @@ PlasmoidItem {
         }
 
         var edgeGap = 2;
-        var edgeBase = Math.max(6, Math.min(10, Math.floor(iconSize * 0.8)));
+        var edgeBase = root.edgeIconSize;
         function addEdge(entries, above) {
             var count = entries.length;
             if (count <= 0 || !Plasmoid.configuration.showEdgeIcons)
@@ -404,7 +406,8 @@ PlasmoidItem {
             var size = Math.max(4, Math.min(edgeBase, fit));
             var totalW = count * size + (count - 1) * edgeGap;
             var startX = width / 2 - totalW / 2;
-            var y = above ? -size / 2 : height - size / 2;
+            // Only 1/3 of an edge icon hangs off the panel (2/3 stays visible).
+            var y = above ? -size / 3 : height - size * 2 / 3;
             for (var i = 0; i < count; ++i) {
                 slots[entries[i].key] = {
                     x: Math.round(startX + i * (size + edgeGap)),
@@ -936,15 +939,15 @@ PlasmoidItem {
                                 readonly property var slot:
                                     (col.visibleLayout && col.visibleLayout.slots
                                         && col.visibleLayout.slots[modelData.key]) || null
-                                readonly property int fallbackSize: compact.iconSize
+                                readonly property int fallbackSize: root.edgeIconSize
                                 readonly property bool hiddenAbove:
                                     modelData.row < col.rowShown
 
                                 x: slot ? slot.x
                                     : Math.round(col.width / 2 - fallbackSize / 2)
                                 y: slot ? slot.y
-                                    : (hiddenAbove ? -fallbackSize / 2
-                                                   : col.height - fallbackSize / 2)
+                                    : (hiddenAbove ? -fallbackSize / 3
+                                                   : col.height - fallbackSize * 2 / 3)
                                 width: slot ? slot.size : fallbackSize
                                 height: width
                                 opacity: slot ? slot.opacity : 0
