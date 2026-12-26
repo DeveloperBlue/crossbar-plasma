@@ -17,6 +17,7 @@ KCM.SimpleKCM {
     property alias cfg_iconSizeMode: iconSizeMode.currentIndex
     property alias cfg_showEdgeIcons: showEdgeIcons.checked
     property alias cfg_edgeIconLimit: edgeIconLimit.value
+    property alias cfg_edgeIconMode: edgeIconMode.currentIndex
     property alias cfg_columnWidthMode: columnWidthMode.currentIndex
     property alias cfg_highlightStyle: highlightStyle.currentIndex
     property alias cfg_showDesktopTooltips: showDesktopTooltips.checked
@@ -72,6 +73,13 @@ KCM.SimpleKCM {
             from: 1
             to: 20
             editable: true
+        }
+
+        QQC2.ComboBox {
+            id: edgeIconMode
+            Kirigami.FormData.label: i18n("Edge icon scope:")
+            enabled: showEdgeIcons.checked
+            model: [i18n("All panels (cumulative)"), i18n("Immediate next panel only")]
         }
 
         Item {

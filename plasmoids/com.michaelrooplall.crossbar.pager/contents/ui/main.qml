@@ -281,7 +281,8 @@ PlasmoidItem {
     }
 
     // Apps from the nearest desk outward, above (above=true) or below this cell
-    // in its column, cumulatively up to the configured cap.
+    // in its column, up to the configured cap. Immediate mode uses only the
+    // adjacent desk; cumulative mode keeps walking outward.
     function edgeIconsFor(column, row, above) {
         var out = [];
         if (!Plasmoid.configuration.showEdgeIcons
@@ -290,6 +291,7 @@ PlasmoidItem {
         var limit = Math.floor(Number(Plasmoid.configuration.edgeIconLimit));
         if (!isFinite(limit) || limit < 1)
             limit = 6;
+        var immediateOnly = Number(Plasmoid.configuration.edgeIconMode) === 1;
         var step = above ? -1 : 1;
         for (var r = row + step; r >= 0 && r < desktopRows; r += step) {
             var desk = desktopAt(column, r);
@@ -298,7 +300,7 @@ PlasmoidItem {
             var icons = taskIconsForDesk(desk);
             for (var i = 0; i < icons.length && out.length < limit; ++i)
                 out.push(icons[i]);
-            if (out.length >= limit)
+            if (immediateOnly || out.length >= limit)
                 break;
         }
         return out;
@@ -717,6 +719,7 @@ PlasmoidItem {
                                     root.desktopGrid;
                                     Plasmoid.configuration.showEdgeIcons;
                                     Plasmoid.configuration.edgeIconLimit;
+                                    Plasmoid.configuration.edgeIconMode;
                                     return root.edgeIconsFor(page.columnIndex, page.rowIndex, true);
                                 }
                                 readonly property var edgeIconsBelow: {
@@ -726,6 +729,7 @@ PlasmoidItem {
                                     root.desktopGrid;
                                     Plasmoid.configuration.showEdgeIcons;
                                     Plasmoid.configuration.edgeIconLimit;
+                                    Plasmoid.configuration.edgeIconMode;
                                     return root.edgeIconsFor(page.columnIndex, page.rowIndex, false);
                                 }
 

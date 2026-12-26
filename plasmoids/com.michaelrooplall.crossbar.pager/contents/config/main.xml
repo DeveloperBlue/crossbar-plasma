@@ -30,6 +30,10 @@
       <label>Maximum app icons on each edge</label>
       <default>6</default>
     </entry>
+    <entry name="edgeIconMode" type="Int">
+      <label>Edge icon scope (0=cumulative, 1=immediate next panel)</label>
+      <default>0</default>
+    </entry>
     <entry name="columnWidthMode" type="Int">
       <label>Column width (0=narrow, 1=normal, 2=wide)</label>
       <default>1</default>
